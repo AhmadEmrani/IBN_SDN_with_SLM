@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'policy-manager'))
-from app.intents.retrieval import (BGE_MODEL, RetrievalError, assemble_messages,
+sys.path.insert(0, str(ROOT / 'backend'))
+from app.intents.retrieval.service import (BGE_MODEL, RetrievalError, assemble_messages,
                                   capability_info, load_bge_encoder, retrieve)
 
 

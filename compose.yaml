@@ -176,7 +176,7 @@ services:
       AIRFLOW_API_URL: http://airflow-api-server:8080
       AIRFLOW_USERNAME: llnet
       AIRFLOW_LAB_PASSWORD: ${AIRFLOW_LAB_PASSWORD:?Set required secret in .env}
-    command: ["python", "-m", "app.cli.dispatch_outbox", "--interval", "5"]
+    command: ["python", "-m", "app.policy.cli.dispatch_outbox", "--interval", "5"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -190,7 +190,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-llnet}
       RYU_URL: http://ryu-controller:8080
       LLNET_AUTO_HEAL: ${LLNET_AUTO_HEAL:-false}
-    command: ["python", "-m", "app.cli.observe_flows", "--interval", "15"]
+    command: ["python", "-m", "app.policy.cli.observe_flows", "--interval", "15"]
     depends_on:
       postgres:
         condition: service_healthy

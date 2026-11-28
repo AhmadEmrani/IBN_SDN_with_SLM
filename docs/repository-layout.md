@@ -6,8 +6,8 @@ This repository implements a research LLNet-inspired network intent translation 
 
 - `compose.yaml` — only active Docker Compose configuration; project name `sdn-mininet-ryu` is preserved to retain existing network and volume identity.
 - `infra/docker/{policy-api,intent-api,retriever,ryu,mininet}/Dockerfile` — runtime build definitions.
-- `policy-manager/app/intents` — read-only Intent API, BGE and Phi orchestration, capability preview; only the Firewall capability is enabled.
-- `policy-manager/app/api`, `app/services`, `app/reconciliation` — policy lifecycle, bounded network operations, observation and recovery.
+- `backend/app/intents` — read-only Intent API, BGE and Phi orchestration, capability preview; only the Firewall capability is enabled.
+- `backend/app/policy/api`, `app/policy/lifecycle`, `app/policy/reconciliation` — policy lifecycle, bounded network operations, observation and recovery.
 - `airflow/dags` — operation scheduling, not the authoritative business logic.
 - `contracts/intent-v1`, `prompts/intents/v1`, `data/intents` — versioned contracts and research corpora. Historical dataset directory names are retained to preserve reproducibility and cache fingerprints.
 - `reports/stage5d4` — experimental routing results; not an active API contract.
@@ -31,3 +31,5 @@ Unit/integration tests and Alembic migration filenames retain historical version
 - Explicit real lab validation of Firewall policy create → apply → observed flow → remove → restored connectivity; check Airflow/Outbox and Reconciler status.
 - No accidental changes to `.env`, GGUF model files, PostgreSQL/Airflow volumes, data corpora or contracts.
 - Merge from a reviewed PR only after the operator confirms real SDN tests; **no automatic merging**.
+
+The Stage 6.0 source layout supersedes earlier `policy-manager` paths; see [stage6-backend-refactor.md](stage6-backend-refactor.md). Historic guides and archive scripts are not active runtime instructions.

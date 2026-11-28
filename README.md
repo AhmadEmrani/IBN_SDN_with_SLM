@@ -42,7 +42,7 @@ All host-published ports bind to `127.0.0.1`; some services can affect the lab n
 bash scripts/smoke_intent_dry_run.sh
 bash scripts/smoke_intent_routing.sh
 python3 scripts/evaluate_intent_routing.py --split test
-bash scripts/check_merge_readiness.sh
+bash scripts/check_stage6_refactor.sh --all
 ```
 
 Supported `POST http://127.0.0.1:8094/v1/intents/dry-run` requires `{"text":"Block TCP traffic from h1 to h2 on port 443.","network_id":"lab"}`. `capability` can be omitted for auto-routing; only Firewall currently proceeds to validated preview. `rate_limit` and `load_profile` are recognized but disabled.
@@ -52,3 +52,7 @@ Supported `POST http://127.0.0.1:8094/v1/intents/dry-run` requires `{"text":"Blo
 `POST http://127.0.0.1:8000/api/v1/policies` accepts policy JSON with an `Idempotency-Key`, stages an operation in PostgreSQL and can result in actual Ryu/OVS changes via Outbox, Airflow and the execution service. This API is **not protected by a Digital Twin safety gate**. Use only in a trusted, isolated lab.
 
 See [repository layout](docs/repository-layout.md), [capability and deployment boundaries](docs/capability-and-deployment-boundaries.md), and [detailed architecture](docs/architecture.md). Historical guides, retired Compose and setup scripts are under `docs/archive/`.
+
+## Stage 6.0 modular backend
+
+See [module layout and validation](docs/stage6-backend-refactor.md). The Compose project, API paths, policy behavior, and database revisions are unchanged.
