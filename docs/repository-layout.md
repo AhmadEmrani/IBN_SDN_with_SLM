@@ -33,3 +33,5 @@ Unit/integration tests and Alembic migration filenames retain historical version
 - Merge from a reviewed PR only after the operator confirms real SDN tests; **no automatic merging**.
 
 The Stage 6.0 source layout supersedes earlier `policy-manager` paths; see [stage6-backend-refactor.md](stage6-backend-refactor.md). Historic guides and archive scripts are not active runtime instructions.
+
+Stage 6B/C adds pure `backend/app/capabilities/{rate_limit,load_profile}`, isolated execution under `backend/app/policy/lab`, Ryu resource transport under `backend/app/infrastructure/ryu`, and a dedicated `labs/stage6` topology. See [manual capability lab](stage6bc-capabilities.md). The previous routing report remains historical.

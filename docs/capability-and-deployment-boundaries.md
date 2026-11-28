@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document describes the **current** firewall-only implementation after the capability refactor. `rate_limit` and `load_profile` are recognized by the semantic router but remain **disabled**. No network operation is authorized by enabling a catalog flag.
+This document describes the current Firewall-only Intent and durable policy implementation; a separate manual Stage 6B/C lab supports Meter and SELECT Group. `rate_limit` and `load_profile` are recognized by the semantic router but remain **disabled**. No network operation is authorized by enabling a catalog flag.
 
 ## Intent / preview path (no SDN writes)
 
@@ -26,11 +26,13 @@ The policy API **currently allows direct policy submissions**. Thus there is no 
 ## Stage 6 extension design
 
 - `firewall`: currently compiled into OpenFlow drop flows.
-- `rate_limit`: should use a distinct typed contract and QoS/meter or queue-specific adapter, with physical enforcement verification; it must not masquerade as firewall `PolicyInput`.
-- `load_profile`: should create a bounded test workload specification and a workload runner with results. It does not necessarily produce OpenFlow rules. The execution lifecycle needs an operation type appropriate to workloads.
+- `rate_limit`: distinct manual typed contract and Meter policing are implemented for the isolated Diamond; full integration remains pending.
+- `load_profile`: weighted OpenFlow SELECT Group steering on parallel valid paths, not synthetic workload generation. iperf3 is separate experimental instrumentation. The old routing corpus must be revised before Intent activation.
 - Add a preview handler, contract, retrieval corpus, prompts, tests and a supported execution adapter **before** changing its registry `enabled` flag.
 - Scope and audit the eventual operation execution boundary. In Stage 7 create a synchronized twin; in Stage 8 implement a non-bypassable policy/workload safety gate at the policy execution boundary, not merely in the intent API.
 
 ## Explicit non-goals
 
-No new database migration, OpenFlow change, policy submission route, automatic deployment, Digital Twin or Airflow DAG is added by this refactor. The existing `PolicyInput` remains firewall-only. The preview facade deliberately returns `policy` and `compiled_flows` for current API compatibility; Stage 6 may introduce a typed preview envelope without pretending a workload is a flow.
+The Stage 6.0 refactor added no new runtime behavior. Stage 6B/C adds manual isolated OpenFlow operations but no database migration, policy submission route, automatic deployment, Digital Twin or Airflow DAG. The existing `PolicyInput` remains firewall-only. The preview facade deliberately returns `policy` and `compiled_flows` for current API compatibility; Stage 6 may introduce a typed preview envelope for flow and non-flow resources.
+
+See [Stage 6B/C lab boundaries and review](stage6bc-capabilities.md). The new lab CLI is not a durable or globally gated execution interface.

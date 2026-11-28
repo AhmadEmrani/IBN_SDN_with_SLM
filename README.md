@@ -56,3 +56,7 @@ See [repository layout](docs/repository-layout.md), [capability and deployment b
 ## Stage 6.0 modular backend
 
 See [module layout and validation](docs/stage6-backend-refactor.md). The Compose project, API paths, policy behavior, and database revisions are unchanged.
+
+## Stage 6B/C isolated capability lab
+
+See [manual Meter and SELECT Group execution](docs/stage6bc-capabilities.md). Both capabilities remain disabled in SLM/Intent routing. Run the dedicated Diamond lab and `scripts/check_stage6bc.sh`; no new Compose configuration or database migration.

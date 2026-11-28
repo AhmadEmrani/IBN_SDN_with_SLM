@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from sqlalchemy import select
 
-import test_v04_repair as fixtures
+from tests.policy import test_v04_repair as fixtures
 from app.policy.persistence.models import PolicyOperation, ReconciliationFinding
 from app.policy.reconciliation.auto_heal import AUTO_REQUESTER, auto_heal_once
 from app.policy.reconciliation.service import observe_once

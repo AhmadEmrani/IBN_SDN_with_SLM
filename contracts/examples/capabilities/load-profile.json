@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "capability": "load_profile",
+  "proposal": {
+    "switch": "s1",
+    "match": { "source": "h1", "destination": "h4", "protocol": "udp" },
+    "port_weights": [
+      { "port": 2, "weight": 70 },
+      { "port": 3, "weight": 30 }
+    ]
+  }
+}

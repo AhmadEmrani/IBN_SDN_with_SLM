@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "capability": "rate_limit",
+  "proposal": {
+    "target_type": "flow",
+    "switch": null,
+    "direction": "ingress",
+    "rate_kbps": 5000,
+    "match": {
+      "source": "h1",
+      "destination": "h4",
+      "direction": "unidirectional",
+      "protocol": "udp",
+      "source_ports": null,
+      "destination_ports": null
+    }
+  }
+}

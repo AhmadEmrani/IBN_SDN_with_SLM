@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "capability": "rate_limit",
+  "proposal": {
+    "target_type": "switch",
+    "switch": "s1",
+    "direction": "ingress",
+    "rate_kbps": 10000,
+    "match": null
+  }
+}
