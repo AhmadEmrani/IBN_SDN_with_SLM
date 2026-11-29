@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 5D.4 routing evaluation against real local HTTP, no Phi/SDN calls.
+"""Capability routing evaluation against local HTTP, no Phi/SDN calls.
 
 Prototypes and dev/test are separate. Test metrics must not be used for tuning.
 """
@@ -48,7 +48,7 @@ def main():
     p.add_argument('--split',choices=['dev','test'],default='test')
     p.add_argument('--url',default='http://127.0.0.1:8094/v1/intents/route')
     args=p.parse_args()
-    path=ROOT/f'data/intents/stage5d4/routing-{args.split}.jsonl'
+    path=ROOT/f'data/intents/routing/{args.split}.jsonl'
     examples=[json.loads(l) for l in path.read_text().splitlines() if l.strip()]
     results=[]
     for ex in examples:
@@ -67,13 +67,10 @@ def main():
         result['latency_ms']=round((time.perf_counter()-start)*1000,2)
         results.append(result)
         print(f"{ex['id']} expected={result['expected']} predicted={result['predicted']} ({result['latency_ms']}ms)",flush=True)
-    report={'stage':'5d4','split':args.split,'note':'Routing only; no Phi or SDN calls; real BGE API results',
+    report={'split':args.split,'note':'Authored routing checks; not a calibrated or independent research benchmark',
             'metrics':metrics(results),'cases':results}
-    out=ROOT/'reports/stage5d4';out.mkdir(parents=True,exist_ok=True)
-    target=out/f'routing-{args.split}-report.json';target.write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
     print('\nMETRICS:')
     print(json.dumps(report['metrics'],indent=2))
-    print('REPORT:',target)
     if report['metrics']['failed_requests']:raise SystemExit('ERROR: some requests failed')
 
 if __name__=='__main__':main()

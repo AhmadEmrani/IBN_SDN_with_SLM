@@ -9,8 +9,8 @@ COPY backend/app/infrastructure ./app/infrastructure
 COPY backend/app/capabilities/__init__.py ./app/capabilities/__init__.py
 COPY backend/app/capabilities/firewall/__init__.py backend/app/capabilities/firewall/schema.py backend/app/capabilities/firewall/compiler.py ./app/capabilities/firewall/
 COPY backend/app/capabilities/lab_topology.py backend/app/capabilities/traffic_match.py backend/app/capabilities/lab_plan.py ./app/capabilities/
-COPY backend/app/capabilities/rate_limit ./app/capabilities/rate_limit
-COPY backend/app/capabilities/load_profile ./app/capabilities/load_profile
+COPY backend/app/capabilities/rate_limit/__init__.py backend/app/capabilities/rate_limit/schema.py backend/app/capabilities/rate_limit/compiler.py ./app/capabilities/rate_limit/
+COPY backend/app/capabilities/load_profile/__init__.py backend/app/capabilities/load_profile/schema.py backend/app/capabilities/load_profile/compiler.py ./app/capabilities/load_profile/
 COPY backend/app/static ./app/static
 COPY backend/alembic.ini ./alembic.ini
 COPY backend/migrations ./migrations

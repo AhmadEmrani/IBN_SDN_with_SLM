@@ -1,0 +1,9 @@
+{"id": "dev-01", "expected": "firewall", "text": "Deny UDP packets addressed to h3."}
+{"id": "dev-02", "expected": "firewall", "text": "Prevent h2 from reaching h1."}
+{"id": "dev-03", "expected": "rate_limit", "text": "Set a maximum bit rate of 8 Mbps on s4."}
+{"id": "dev-04", "expected": "rate_limit", "text": "Throttle ICMP from h3 to h2."}
+{"id": "dev-05", "expected": "load_profile", "text": "Balance flows in a 4 to 1 ratio across two uplinks."}
+{"id": "dev-06", "expected": "load_profile", "text": "Assign unequal weights to alternative paths on s4."}
+{"id": "dev-07", "expected": "multiple", "text": "Deny TCP and configure weighted forwarding."}
+{"id": "dev-08", "expected": "ambiguous", "text": "Improve network performance."}
+{"id": "dev-09", "expected": "unknown", "text": "Replay a synthetic packet workload."}

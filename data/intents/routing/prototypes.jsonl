@@ -1,0 +1,36 @@
+{"id": "firewall-proto-01", "text": "Block unwanted traffic between two hosts", "capability": "firewall"}
+{"id": "firewall-proto-02", "text": "Deny TCP packets to a destination", "capability": "firewall"}
+{"id": "firewall-proto-03", "text": "Drop ICMP requests from a subnet", "capability": "firewall"}
+{"id": "firewall-proto-04", "text": "Prevent access to a network service", "capability": "firewall"}
+{"id": "firewall-proto-05", "text": "Reject packets matching a firewall rule", "capability": "firewall"}
+{"id": "firewall-proto-06", "text": "Disallow UDP communications", "capability": "firewall"}
+{"id": "firewall-proto-07", "text": "Add an ACL deny entry", "capability": "firewall"}
+{"id": "firewall-proto-08", "text": "Block traffic in both directions", "capability": "firewall"}
+{"id": "firewall-proto-09", "text": "Install a firewall restriction", "capability": "firewall"}
+{"id": "firewall-proto-10", "text": "Deny connections to port 22", "capability": "firewall"}
+{"id": "firewall-proto-11", "text": "Prevent hosts from reaching a server", "capability": "firewall"}
+{"id": "firewall-proto-12", "text": "Drop packets from a source address", "capability": "firewall"}
+{"id": "rate_limit-proto-01", "text": "Throttle bandwidth for a specified connection", "capability": "rate_limit"}
+{"id": "rate_limit-proto-02", "text": "Limit ingress traffic on a switch", "capability": "rate_limit"}
+{"id": "rate_limit-proto-03", "text": "Set a maximum throughput for UDP packets", "capability": "rate_limit"}
+{"id": "rate_limit-proto-04", "text": "Apply rate limiting to an IPv4 host pair", "capability": "rate_limit"}
+{"id": "rate_limit-proto-05", "text": "Cap aggregate switch traffic to a numeric rate", "capability": "rate_limit"}
+{"id": "rate_limit-proto-06", "text": "Install a QoS policer", "capability": "rate_limit"}
+{"id": "rate_limit-proto-07", "text": "Restrict bandwidth in kilobits per second", "capability": "rate_limit"}
+{"id": "rate_limit-proto-08", "text": "Set a shared rate limit for incoming traffic", "capability": "rate_limit"}
+{"id": "rate_limit-proto-09", "text": "Police a TCP flow at a fixed rate", "capability": "rate_limit"}
+{"id": "rate_limit-proto-10", "text": "Set a maximum bit rate on ingress", "capability": "rate_limit"}
+{"id": "rate_limit-proto-11", "text": "Throttle traffic on a source edge", "capability": "rate_limit"}
+{"id": "rate_limit-proto-12", "text": "Apply bandwidth policing to matching flows", "capability": "rate_limit"}
+{"id": "load_profile-proto-01", "text": "Distribute traffic across parallel paths using relative weights", "capability": "load_profile"}
+{"id": "load_profile-proto-02", "text": "Load balance flows over two switch ports", "capability": "load_profile"}
+{"id": "load_profile-proto-03", "text": "Split traffic between multiple egress links", "capability": "load_profile"}
+{"id": "load_profile-proto-04", "text": "Configure weighted multipath forwarding", "capability": "load_profile"}
+{"id": "load_profile-proto-05", "text": "Assign weights to alternative forwarding ports", "capability": "load_profile"}
+{"id": "load_profile-proto-06", "text": "Steer packets using a SELECT group", "capability": "load_profile"}
+{"id": "load_profile-proto-07", "text": "Load profile a host pair over alternate routes", "capability": "load_profile"}
+{"id": "load_profile-proto-08", "text": "Distribute flows in a specified ratio", "capability": "load_profile"}
+{"id": "load_profile-proto-09", "text": "Set unequal weights on redundant paths", "capability": "load_profile"}
+{"id": "load_profile-proto-10", "text": "Split forwarding across two uplinks", "capability": "load_profile"}
+{"id": "load_profile-proto-11", "text": "Configure weighted traffic splitting", "capability": "load_profile"}
+{"id": "load_profile-proto-12", "text": "Balance traffic across paths in proportion to weights", "capability": "load_profile"}

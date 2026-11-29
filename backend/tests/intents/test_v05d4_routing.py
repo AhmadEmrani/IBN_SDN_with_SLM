@@ -23,6 +23,8 @@ class RoutingOrchestratorTests(unittest.IsolatedAsyncioTestCase):
             if request.url.path=='/v1/prepare':return httpx.Response(200,json={
                 'capability':'firewall', 'retrieved_example_ids':['fw-004'],
                 'messages':[{'role':'system','content':'Network rules.\n\nOutput schema (JSON):\n'+json.dumps({'oneOf':[{'type':'object'}]})},
+                            {'role':'user','content':'Example firewall intent'},
+                            {'role':'assistant','content':json.dumps(READY)},
                             {'role':'user','content':'Block TCP from h1 to h2'}]})
             if request.url.path=='/v1/chat/completions':return httpx.Response(200,json={
                 'choices':[{'message':{'content':json.dumps(READY)},'finish_reason':'stop'}]})

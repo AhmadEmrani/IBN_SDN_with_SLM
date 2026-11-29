@@ -8,6 +8,8 @@ COPY backend/app/intents /workspace/backend/app/intents
 COPY backend/app/capabilities /workspace/backend/app/capabilities
 COPY contracts/intent-v1 /workspace/contracts/intent-v1
 COPY data/intents/stage5a /workspace/data/intents/stage5a
+COPY data/intents/corpora /workspace/data/intents/corpora
+COPY data/intents/contexts /workspace/data/intents/contexts
 COPY backend/tests/__init__.py /workspace/backend/tests/__init__.py
 COPY backend/tests/intents /workspace/backend/tests/intents
 COPY backend/tests/capabilities /workspace/backend/tests/capabilities

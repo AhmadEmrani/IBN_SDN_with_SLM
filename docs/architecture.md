@@ -10,7 +10,7 @@ The project has a read-only AI intent path, a manually actionable Firewall polic
 2. `intent-retriever:8092` uses BGE to route capabilities and retrieve few-shot examples, loading versioned corpus and prompt files.
 3. `phi-inference:8093` returns a model result, validated against JSON Schema; rejected or uncertain results produce no policy.
 4. For the enabled Firewall capability, the server-owned lab context resolves known host IDs, adapts to existing `PolicyInput`, and runs the deterministic firewall compiler in preview mode. No database or network actuation is imported in the intent execution path.
-5. `rate_limit` and `load_profile` remain disabled in Intent. Their manual laboratory contracts and execution exist separately; SLM contract, routing corpus, preview integration and durable lifecycle are pending.
+5. Rate Limit and weighted Load Profile now use isolated per-capability retrieval and typed read-only previews for `network_id=diamond`; Firewall retains `network_id=lab`. Meter/Group durable lifecycle and live inventory are pending.
 
 ## Policy execution path (actionable)
 
@@ -26,7 +26,7 @@ Defined in unified `compose.yaml`, with separate runtime images for policy, inte
 
 ## Future security boundary
 
-Future Digital Twin validation must protect all authorized actionable submission paths, not only the SLM front end. `ready` and `policy_validated` in dry-run indicate syntactic/semantic preview validation, **not authorization** to deploy. Current direct Policy API is actionable without a Digital Twin gate.
+Future Digital Twin validation must protect all authorized actionable submission paths, not only the SLM front end. `ready` and `preview_validated` in dry-run indicate syntactic/semantic preview validation (`policy_validated` is the legacy Firewall flag), **not authorization** to deploy. Current direct Policy API is actionable without a Digital Twin gate.
 
 See `docs/repository-layout.md` for source-of-truth paths and `docs/capability-and-deployment-boundaries.md` for detailed constraints.
 

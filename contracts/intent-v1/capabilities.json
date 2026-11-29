@@ -12,19 +12,39 @@
       ],
       "backend_schema_version": "1.0",
       "proposal_schema": "model-result.schema.json",
-      "prompt": "prompts/intents/v1/firewall.md"
+      "prompt": "prompts/intents/v1/firewall.md",
+      "corpus": "data/intents/stage5a/firewall-contract-seed.jsonl",
+      "preview_network": "lab"
     },
     {
       "id": "rate_limit",
-      "enabled": false,
-      "proposal_schema": null,
-      "prompt": null
+      "enabled": true,
+      "operations": [
+        "create"
+      ],
+      "actions": [
+        "police"
+      ],
+      "backend_schema_version": "1.0",
+      "proposal_schema": "model-result.schema.json",
+      "prompt": "prompts/intents/v1/rate_limit.md",
+      "corpus": "data/intents/corpora/rate_limit.jsonl",
+      "preview_network": "diamond"
     },
     {
       "id": "load_profile",
-      "enabled": false,
-      "proposal_schema": null,
-      "prompt": null
+      "enabled": true,
+      "operations": [
+        "create"
+      ],
+      "actions": [
+        "select"
+      ],
+      "backend_schema_version": "1.0",
+      "proposal_schema": "model-result.schema.json",
+      "prompt": "prompts/intents/v1/load_profile.md",
+      "corpus": "data/intents/corpora/load_profile.jsonl",
+      "preview_network": "diamond"
     }
   ]
 }

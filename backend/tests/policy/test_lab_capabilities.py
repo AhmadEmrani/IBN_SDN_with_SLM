@@ -136,11 +136,16 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(flows[0]['table_id'], 1)
         self.assertEqual(flows[0]['match']['in_port'], 1)
         self.assertEqual(action_signature(flows[0]['actions']), [f'GROUP:{plan.resource_id}'])
-    def test_bidir_rate(self):
+    def test_bidir_rate_same_edge(self):
         raw = copy.deepcopy(RATE); raw['proposal']['match']['direction'] = 'bidirectional'
+        raw['proposal']['match']['destination'] = 'h2'
         _, flows = LabService(FakeRyu()).plan(self.request(raw)).compile()
         self.assertEqual(len(flows), 2)
         self.assertEqual(flows[0]['match']['ipv4_src'], flows[1]['match']['ipv4_dst'])
+    def test_bidir_rate_cross_edge_rejected(self):
+        raw = copy.deepcopy(RATE); raw['proposal']['match']['direction'] = 'bidirectional'
+        with self.assertRaises(ValidationError): self.request(raw)
+
     def test_aliases(self):
         self.assertEqual(match_signature({'nw_src': '10.6.0.1', 'nw_proto': 17, 'tp_dst': '80'}),
                          {'ipv4_src': '10.6.0.1/32', 'ip_proto': 17, 'udp_dst': 80})

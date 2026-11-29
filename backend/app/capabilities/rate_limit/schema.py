@@ -1,4 +1,4 @@
-"""Manual backend contract. Intent/model envelope integration is deferred."""
+"""Typed rate limit contract for the isolated Diamond lab."""
 from typing import Literal
 from pydantic import Field, model_validator
 from app.capabilities.traffic_match import StrictModel, TrafficMatch
@@ -22,6 +22,8 @@ class RateLimitSpec(StrictModel):
         else:
             if self.match is None:
                 raise ValueError('flow mode requires match')
+            if self.match.direction == "bidirectional" and host(self.match.source)[0] != host(self.match.destination)[0]:
+                raise ValueError("cross-edge bidirectional rate limit is not supported")
             if self.switch is not None and self.switch != host(self.match.source)[0]:
                 raise ValueError('flow meter must be on source edge (all candidate paths)')
         return self

@@ -158,6 +158,790 @@
           "const": "1.0"
         },
         "status": {
+          "const": "ready"
+        },
+        "capability": {
+          "const": "rate_limit"
+        },
+        "proposal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "target_type": {
+              "enum": [
+                "switch",
+                "flow"
+              ]
+            },
+            "switch": {
+              "enum": [
+                "s1",
+                "s2",
+                "s3",
+                "s4",
+                null
+              ]
+            },
+            "direction": {
+              "const": "ingress"
+            },
+            "rate_kbps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50000
+            },
+            "match": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "h1",
+                        "h2",
+                        "h3",
+                        "h4"
+                      ]
+                    },
+                    "destination": {
+                      "enum": [
+                        "h1",
+                        "h2",
+                        "h3",
+                        "h4"
+                      ]
+                    },
+                    "direction": {
+                      "enum": [
+                        "unidirectional",
+                        "bidirectional"
+                      ]
+                    },
+                    "protocol": {
+                      "enum": [
+                        "any",
+                        "tcp",
+                        "udp",
+                        "icmp"
+                      ]
+                    },
+                    "source_ports": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 16,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          }
+                        }
+                      ]
+                    },
+                    "destination_ports": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 16,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "destination",
+                    "direction",
+                    "protocol",
+                    "source_ports",
+                    "destination_ports"
+                  ],
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "protocol": {
+                            "enum": [
+                              "any",
+                              "icmp"
+                            ]
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "source_ports": {
+                            "type": "null"
+                          },
+                          "destination_ports": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "direction": {
+                            "const": "bidirectional"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "source_ports": {
+                            "type": "null"
+                          },
+                          "destination_ports": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "source": {
+                            "const": "h1"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "destination": {
+                            "not": {
+                              "const": "h1"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "source": {
+                            "const": "h2"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "destination": {
+                            "not": {
+                              "const": "h2"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "source": {
+                            "const": "h3"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "destination": {
+                            "not": {
+                              "const": "h3"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "source": {
+                            "const": "h4"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "destination": {
+                            "not": {
+                              "const": "h4"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "target_type",
+            "switch",
+            "direction",
+            "rate_kbps",
+            "match"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "target_type": {
+                    "const": "switch"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "switch": {
+                    "enum": [
+                      "s1",
+                      "s2",
+                      "s3",
+                      "s4"
+                    ]
+                  },
+                  "match": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "match": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "source": {
+                        "enum": [
+                          "h1",
+                          "h2",
+                          "h3",
+                          "h4"
+                        ]
+                      },
+                      "destination": {
+                        "enum": [
+                          "h1",
+                          "h2",
+                          "h3",
+                          "h4"
+                        ]
+                      },
+                      "direction": {
+                        "enum": [
+                          "unidirectional",
+                          "bidirectional"
+                        ]
+                      },
+                      "protocol": {
+                        "enum": [
+                          "any",
+                          "tcp",
+                          "udp",
+                          "icmp"
+                        ]
+                      },
+                      "source_ports": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 65535
+                            }
+                          }
+                        ]
+                      },
+                      "destination_ports": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 65535
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "destination",
+                      "direction",
+                      "protocol",
+                      "source_ports",
+                      "destination_ports"
+                    ],
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "protocol": {
+                              "enum": [
+                                "any",
+                                "icmp"
+                              ]
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "source_ports": {
+                              "type": "null"
+                            },
+                            "destination_ports": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "direction": {
+                              "const": "bidirectional"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "source_ports": {
+                              "type": "null"
+                            },
+                            "destination_ports": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "source": {
+                              "const": "h1"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "destination": {
+                              "not": {
+                                "const": "h1"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "source": {
+                              "const": "h2"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "destination": {
+                              "not": {
+                                "const": "h2"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "source": {
+                              "const": "h3"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "destination": {
+                              "not": {
+                                "const": "h3"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "source": {
+                              "const": "h4"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "destination": {
+                              "not": {
+                                "const": "h4"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "clarification": {
+          "type": "null"
+        },
+        "reason_code": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "contract_version",
+        "status",
+        "capability",
+        "proposal",
+        "clarification",
+        "reason_code"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "1.0"
+        },
+        "status": {
+          "const": "ready"
+        },
+        "capability": {
+          "const": "load_profile"
+        },
+        "proposal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "switch": {
+              "enum": [
+                "s1",
+                "s4"
+              ]
+            },
+            "match": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "enum": [
+                    "h1",
+                    "h2",
+                    "h3",
+                    "h4"
+                  ]
+                },
+                "destination": {
+                  "enum": [
+                    "h1",
+                    "h2",
+                    "h3",
+                    "h4"
+                  ]
+                },
+                "direction": {
+                  "const": "unidirectional"
+                },
+                "protocol": {
+                  "enum": [
+                    "any",
+                    "tcp",
+                    "udp",
+                    "icmp"
+                  ]
+                },
+                "source_ports": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
+                    }
+                  ]
+                },
+                "destination_ports": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "destination",
+                "direction",
+                "protocol",
+                "source_ports",
+                "destination_ports"
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "protocol": {
+                        "enum": [
+                          "any",
+                          "icmp"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "source_ports": {
+                        "type": "null"
+                      },
+                      "destination_ports": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "direction": {
+                        "const": "bidirectional"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "source_ports": {
+                        "type": "null"
+                      },
+                      "destination_ports": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "source": {
+                        "const": "h1"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "destination": {
+                        "not": {
+                          "const": "h1"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "source": {
+                        "const": "h2"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "destination": {
+                        "not": {
+                          "const": "h2"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "source": {
+                        "const": "h3"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "destination": {
+                        "not": {
+                          "const": "h3"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "source": {
+                        "const": "h4"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "destination": {
+                        "not": {
+                          "const": "h4"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "port_weights": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "port": {
+                    "enum": [
+                      2,
+                      3
+                    ]
+                  },
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  }
+                },
+                "required": [
+                  "port",
+                  "weight"
+                ]
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "port": {
+                        "const": 2
+                      }
+                    },
+                    "required": [
+                      "port"
+                    ]
+                  }
+                },
+                {
+                  "contains": {
+                    "type": "object",
+                    "properties": {
+                      "port": {
+                        "const": 3
+                      }
+                    },
+                    "required": [
+                      "port"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "switch",
+            "match",
+            "port_weights"
+          ]
+        },
+        "clarification": {
+          "type": "null"
+        },
+        "reason_code": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "contract_version",
+        "status",
+        "capability",
+        "proposal",
+        "clarification",
+        "reason_code"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "1.0"
+        },
+        "status": {
           "const": "needs_clarification"
         },
         "capability": {
@@ -187,7 +971,22 @@
             "unsupported_schedule",
             "unsupported_bidirectional_ports",
             "capability_disabled",
-            "multiple_intents"
+            "multiple_intents",
+            "missing_rate",
+            "missing_target",
+            "invalid_rate",
+            "unsupported_rate",
+            "unsupported_direction",
+            "missing_source",
+            "unknown_switch",
+            "unsupported_endpoint",
+            "missing_weights",
+            "missing_ports",
+            "duplicate_port",
+            "invalid_weight",
+            "unsupported_path",
+            "unsupported_dynamic_profile",
+            "unsupported_workload"
           ]
         }
       },
@@ -236,7 +1035,22 @@
             "unsupported_schedule",
             "unsupported_bidirectional_ports",
             "capability_disabled",
-            "multiple_intents"
+            "multiple_intents",
+            "missing_rate",
+            "missing_target",
+            "invalid_rate",
+            "unsupported_rate",
+            "unsupported_direction",
+            "missing_source",
+            "unknown_switch",
+            "unsupported_endpoint",
+            "missing_weights",
+            "missing_ports",
+            "duplicate_port",
+            "invalid_weight",
+            "unsupported_path",
+            "unsupported_dynamic_profile",
+            "unsupported_workload"
           ]
         }
       },

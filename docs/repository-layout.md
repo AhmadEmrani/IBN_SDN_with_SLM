@@ -6,7 +6,7 @@ This repository implements a research LLNet-inspired network intent translation 
 
 - `compose.yaml` — only active Docker Compose configuration; project name `sdn-mininet-ryu` is preserved to retain existing network and volume identity.
 - `infra/docker/{policy-api,intent-api,retriever,ryu,mininet}/Dockerfile` — runtime build definitions.
-- `backend/app/intents` — read-only Intent API, BGE and Phi orchestration, capability preview; only the Firewall capability is enabled.
+- `backend/app/intents` — read-only Intent API, BGE and Phi orchestration, capability preview; all three capabilities are enabled for read-only preview.
 - `backend/app/policy/api`, `app/policy/lifecycle`, `app/policy/reconciliation` — policy lifecycle, bounded network operations, observation and recovery.
 - `airflow/dags` — operation scheduling, not the authoritative business logic.
 - `contracts/intent-v1`, `prompts/intents/v1`, `data/intents` — versioned contracts and research corpora. Historical dataset directory names are retained to preserve reproducibility and cache fingerprints.
@@ -14,7 +14,7 @@ This repository implements a research LLNet-inspired network intent translation 
 
 ## Deployment boundary
 
-`POST /v1/intents/dry-run` is **inert**. For firewall it produces a preview-only PolicyInput and flow specifications using a fixture-only network context. This does not authorize or register a policy. `rate_limit` and `load_profile` remain disabled.
+`POST /v1/intents/dry-run` is **inert**. For firewall it produces a preview-only PolicyInput and flow specifications using a fixture-only network context. This does not authorize or register a policy. Rate Limit and Load Profile use the separate Diamond fixture and typed Meter/Group previews, not the Firewall PolicyInput.
 
 `POST /api/v1/policies` is a **separate, actionable** interface: submission stages operations in PostgreSQL, the Outbox dispatcher schedules Airflow, and policy execution can modify Ryu/OVS. Do not treat read-only intent preview as a global safety gate: authenticated authorization and Digital Twin checks are future work.
 
@@ -34,4 +34,4 @@ Unit/integration tests and Alembic migration filenames retain historical version
 
 The Stage 6.0 source layout supersedes earlier `policy-manager` paths; see [stage6-backend-refactor.md](stage6-backend-refactor.md). Historic guides and archive scripts are not active runtime instructions.
 
-Stage 6B/C adds pure `backend/app/capabilities/{rate_limit,load_profile}`, isolated execution under `backend/app/policy/lab`, Ryu resource transport under `backend/app/infrastructure/ryu`, and a dedicated `labs/stage6` topology. See [manual capability lab](stage6bc-capabilities.md). The previous routing report remains historical.
+Stage 6B/C adds pure `backend/app/capabilities/{rate_limit,load_profile}`, isolated execution under `backend/app/policy/lab`, Ryu resource transport under `backend/app/infrastructure/ryu`, and the selectable `labs/topologies/diamond.py` topology. See [manual capability lab](stage6bc-capabilities.md). The previous routing report remains historical. New capability corpora, routing assets and fixture contexts live under `data/intents/{corpora,routing,contexts}`.

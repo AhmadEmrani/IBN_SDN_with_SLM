@@ -16,7 +16,7 @@ def main():
     parser.add_argument('--capability', default='firewall', help='Trusted preselected capability')
     parser.add_argument('--model', default=BGE_MODEL)
     parser.add_argument('--top-k', type=int, default=3)
-    parser.add_argument('--cache', type=Path, default=Path.home() / '.cache/llnet/stage5c/bge-index.json')
+    parser.add_argument('--cache', type=Path, default=Path.home() / '.cache/llnet/fewshots/index.json')
     parser.add_argument('--offline', action='store_true', help='Never download model files')
     parser.add_argument('--show-messages', action='store_true', help='Print assembled prompt messages')
     args = parser.parse_args()

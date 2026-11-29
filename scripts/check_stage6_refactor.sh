@@ -39,7 +39,7 @@ smoke_checks() {
   echo '== Existing schema, read-only =='
   docker compose exec -T policy-api alembic current
   echo 'PASS: both intent smoke tests. Check real lab separately.'
-  echo 'Optional experiment: python3 scripts/evaluate_intent_routing.py --split test (updates tracked historical report; save the baseline first)' 
+  echo 'Optional routing check: python3 scripts/evaluate_intent_routing.py --split test (terminal output only)'
 }
 case "$mode" in
  --static) static_checks;;

@@ -49,9 +49,15 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(4, sum(r['result']['status'] == 'unsupported' for r in rows))
 
     def test_disabled_capabilities_are_refused(self):
-        for value in ('rate_limit', 'load_profile'):
-            with self.subTest(value=value), self.assertRaisesRegex(RetrievalError, 'capability_disabled'):
-                retrieve('hello', capability=value, encoder=self.encoder, model_id='fake')
+        from app.capabilities.registry import REGISTRY_PATH
+        catalog = json.loads(REGISTRY_PATH.read_text())
+        for entry in catalog["capabilities"]:
+            if entry["id"] != "firewall": entry["enabled"] = False
+        path = Path(self.tmp.name) / "disabled.json"
+        path.write_text(json.dumps(catalog))
+        for value in ("rate_limit", "load_profile"):
+            with self.subTest(value=value), self.assertRaisesRegex(RetrievalError, "capability_disabled"):
+                retrieve("hello", capability=value, encoder=self.encoder, model_id="fake", registry_path=path)
         self.assertEqual([], self.encoder.calls)
 
     def test_unknown_capability_refused(self):
