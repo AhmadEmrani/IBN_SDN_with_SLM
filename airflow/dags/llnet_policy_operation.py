@@ -45,11 +45,11 @@ def policy_workflow():
         step('GET', op_id, 'preflight')
         return op_id
 
-    @task(retries=0, execution_timeout=pendulum.duration(seconds=150))
+    @task(retries=0, execution_timeout=pendulum.duration(seconds=330))
     def execute(op_id):
         # The single backend execution method handles network side effects.
         # No Airflow automatic retries here: ambiguous outcomes await recovery.
-        return step('POST', op_id, 'execute', timeout=120)
+        return step('POST', op_id, 'execute', timeout=300)
 
     @task(retries=2, retry_delay=pendulum.duration(seconds=5))
     def verify(result):

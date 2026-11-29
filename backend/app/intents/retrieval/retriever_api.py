@@ -40,7 +40,7 @@ def _retrieve(request: RetrievalRequest) -> dict:
             model_id=os.environ.get('LLNET_BGE_MODEL', BGE_MODEL),
             top_k=request.top_k,
             cache_path=Path(os.environ.get('LLNET_RETRIEVAL_INDEX',
-                                           '/var/cache/llnet/index/firewall-v1.json')),
+                                           '/var/cache/llnet/index/fewshots.json')),
         )
     except RetrievalError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

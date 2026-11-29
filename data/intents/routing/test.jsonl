@@ -1,0 +1,16 @@
+{"id": "test-01", "expected": "firewall", "text": "Reject TCP connections destined for host h2."}
+{"id": "test-02", "expected": "firewall", "text": "Install a deny ACL for a source subnet."}
+{"id": "test-03", "expected": "firewall", "text": "Disallow h3 to h1 UDP communication."}
+{"id": "test-04", "expected": "rate_limit", "text": "Restrict ingress bandwidth on switch s3 to 6 Mbps."}
+{"id": "test-05", "expected": "rate_limit", "text": "Police matching TCP traffic at 8000 kbps."}
+{"id": "test-06", "expected": "rate_limit", "text": "Set an aggregate throughput cap for s2."}
+{"id": "test-07", "expected": "load_profile", "text": "Configure weighted alternate routes on an edge switch."}
+{"id": "test-08", "expected": "load_profile", "text": "Steer connections across two egress ports in a 9:2 ratio."}
+{"id": "test-09", "expected": "load_profile", "text": "Allocate relative weights for multipath forwarding."}
+{"id": "test-10", "expected": "multiple", "text": "Block ICMP and cap ingress traffic at 1 Mbps."}
+{"id": "test-11", "expected": "multiple", "text": "Throttle traffic and split it across two paths."}
+{"id": "test-12", "expected": "ambiguous", "text": "Optimize my network."}
+{"id": "test-13", "expected": "ambiguous", "text": "Make data transfer faster."}
+{"id": "test-14", "expected": "unknown", "text": "Run a stress test on the lab."}
+{"id": "test-15", "expected": "unknown", "text": "Generate synthetic traffic from h1."}
+{"id": "test-16", "expected": "unknown", "text": "What is tomorrow\u2019s weather?"}

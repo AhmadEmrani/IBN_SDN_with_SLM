@@ -31,7 +31,9 @@ class OrchestratorTests(unittest.IsolatedAsyncioTestCase):
                     'capability': 'firewall', 'messages': [{'role': 'system', 'content':
                         'Do not invent hosts.\n\nOutput schema (JSON):\n' +
                         json.dumps({'oneOf': [{'type': 'object'}]})},
-                                 {'role': 'user', 'content': 'Block TCP traffic'}],
+                                 {'role': 'user', 'content': 'Example firewall intent'},
+                                 {'role': 'assistant', 'content': json.dumps(READY)},
+                                 {'role': 'user', 'content': json.loads(request.content)['text']}],
                     'retrieved_example_ids': ['fw-004'],
                 })
             if request.url.path == '/v1/chat/completions':
@@ -55,7 +57,7 @@ class OrchestratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(called[1][1]['temperature'], 0)
         self.assertNotIn('response_format', called[1][1])
         self.assertEqual(called[1][1]['max_tokens'], 1024)
-        self.assertIn('\n {', called[1][1]['stop'])
+        self.assertEqual(called[1][1]['stop'], ['\nNote:'])
         self.assertNotIn('Output schema (JSON)', called[1][1]['messages'][0]['content'])
         self.assertIn('Do not invent hosts.', called[1][1]['messages'][0]['content'])
 
@@ -121,9 +123,12 @@ class OrchestratorTests(unittest.IsolatedAsyncioTestCase):
         def handler(request):
             called.append(request.url.path)
             raise AssertionError('downstream must not be called')
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            with self.assertRaises(HTTPException) as caught:
-                await translate(TranslateRequest(text='Limit bandwidth', capability='rate_limit'), client)
+        from unittest.mock import patch
+        from app.capabilities.registry import CapabilityUnavailable
+        with patch('app.intents.orchestrator.orchestrator_service.require_enabled', side_effect=CapabilityUnavailable('capability_disabled')):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                with self.assertRaises(HTTPException) as caught:
+                    await translate(TranslateRequest(text='Limit bandwidth', capability='rate_limit'), client)
         self.assertEqual(caught.exception.status_code, 422)
         self.assertEqual(called, [])
 

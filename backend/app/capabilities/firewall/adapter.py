@@ -87,6 +87,8 @@ def adapt_model_result(result: dict[str, Any], *, context: dict[str, Any], netwo
     if status != "ready":
         return {"status": status, "policy": None, "clarification": result["clarification"],
                 "reason_code": result["reason_code"]}
+    if capability != "firewall":
+        raise IntentContractError("capability_mismatch")
     try:
         require_enabled(capability)
     except CapabilityUnavailable as exc:

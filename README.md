@@ -45,7 +45,7 @@ python3 scripts/evaluate_intent_routing.py --split test
 bash scripts/check_stage6_refactor.sh --all
 ```
 
-Supported `POST http://127.0.0.1:8094/v1/intents/dry-run` requires `{"text":"Block TCP traffic from h1 to h2 on port 443.","network_id":"lab"}`. `capability` can be omitted for auto-routing; only Firewall currently proceeds to validated preview. `rate_limit` and `load_profile` are recognized but disabled.
+Supported `POST http://127.0.0.1:8094/v1/intents/dry-run` requires `{"text":"Block TCP traffic from h1 to h2 on port 443.","network_id":"lab"}`. `capability` can be omitted for auto-routing; all three capabilities support read-only preview. Use `network_id: "lab"` for Firewall and `network_id: "diamond"` for Rate Limit / weighted Load Profile. Run `bash scripts/check_intent_capabilities.sh --unit` and `--smoke`. Durable Meter/Group lifecycle uses the same operator Policy API, PostgreSQL, Outbox and Airflow DAG; run the resource migration before starting new policy images. The AI path stays read-only.
 
 ## Network deployment is separate
 
@@ -56,3 +56,7 @@ See [repository layout](docs/repository-layout.md), [capability and deployment b
 ## Stage 6.0 modular backend
 
 See [module layout and validation](docs/stage6-backend-refactor.md). The Compose project, API paths, policy behavior, and database revisions are unchanged.
+
+## Stage 6B/C isolated capability lab
+
+See [manual Meter and SELECT Group execution](docs/stage6bc-capabilities.md). The manual mutation CLI is retired; run the Diamond topology and `bash scripts/check_policy_lifecycle.sh --smoke all` for durable operations. No new Compose service.

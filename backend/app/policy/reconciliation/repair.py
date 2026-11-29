@@ -22,6 +22,7 @@ from app.policy.reconciliation.observer import InvalidObservation, signature
 from app.policy.reconciliation.service import BUSY_STATUSES, _stable
 from app.capabilities.firewall.schema import PolicyInput
 from app.policy.lifecycle.execution_service import _claim, _set_verifying
+from app.policy.lifecycle.resource_conflicts import DIAMOND_DPIDS
 
 
 class RepairRefused(RuntimeError):
@@ -85,7 +86,7 @@ def _candidate(db, finding_id: str, *, lock: bool = False) -> tuple:
     if busy:
         raise RepairRefused('Policy has a pending, running, or unresolved operation')
     reserved = db.scalar(select(ScopeReservation.operation_id).where(
-        ScopeReservation.dpid == row.dpid).limit(1))
+        ScopeReservation.dpid.in_(DIAMOND_DPIDS if row.dpid in DIAMOND_DPIDS else [row.dpid])).limit(1))
     if reserved:
         raise RepairRefused('Switch is reserved by an existing operation')
     known = db.scalars(select(FlowDeployment).where(
@@ -145,7 +146,8 @@ def _stage(factory, finding_id: str, *, requester_id: str = 'system:reconciler',
             )
             db.add(op)
             db.flush()  # ensure FK target before the reservation/event
-            db.add(ScopeReservation(network_id=network_id, dpid=row.dpid, operation_id=op_id))
+            for dpid in sorted(DIAMOND_DPIDS if row.dpid in DIAMOND_DPIDS else [row.dpid]):
+                db.add(ScopeReservation(network_id=network_id, dpid=dpid, operation_id=op_id))
             db.add(OperationEvent(
                 id=str(uuid4()), operation_id=op_id, event_type='operation.staged',
                 step_name='repair', attempt_no=1,

@@ -1,0 +1,587 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "deny",
+          "title": "Type",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "Constraints": {
+      "additionalProperties": false,
+      "properties": {
+        "start_at": {
+          "default": null,
+          "title": "Start At",
+          "type": "null"
+        },
+        "end_at": {
+          "default": null,
+          "title": "End At",
+          "type": "null"
+        }
+      },
+      "title": "Constraints",
+      "type": "object"
+    },
+    "Endpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "ipv4",
+          "default": "ipv4",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "Endpoint",
+      "type": "object"
+    },
+    "LoadProfileSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "switch": {
+          "title": "Switch",
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/TrafficMatch"
+        },
+        "port_weights": {
+          "items": {
+            "$ref": "#/$defs/PortWeight"
+          },
+          "maxItems": 16,
+          "minItems": 2,
+          "title": "Port Weights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "switch",
+        "match",
+        "port_weights"
+      ],
+      "title": "LoadProfileSpec",
+      "type": "object"
+    },
+    "Match": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Endpoint"
+        },
+        "destination": {
+          "$ref": "#/$defs/Endpoint"
+        },
+        "direction": {
+          "default": "unidirectional",
+          "enum": [
+            "unidirectional",
+            "bidirectional"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "protocol": {
+          "default": "any",
+          "enum": [
+            "any",
+            "tcp",
+            "udp",
+            "icmp"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "source_ports": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Ports"
+        },
+        "destination_ports": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Ports"
+        }
+      },
+      "required": [
+        "source",
+        "destination"
+      ],
+      "title": "Match",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "default": "manual",
+          "enum": [
+            "manual",
+            "intent_converter"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "intent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Id"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Tags",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "title": "Metadata",
+      "type": "object"
+    },
+    "PolicyIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "type": {
+          "const": "firewall",
+          "title": "Type",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "priority": {
+          "default": 100,
+          "maximum": 999,
+          "minimum": 10,
+          "title": "Priority",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "PolicyIdentity",
+      "type": "object"
+    },
+    "PolicyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/PolicyIdentity"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "match": {
+          "$ref": "#/$defs/Match"
+        },
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "constraints": {
+          "$ref": "#/$defs/Constraints"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        }
+      },
+      "required": [
+        "schema_version",
+        "policy",
+        "scope",
+        "match",
+        "action"
+      ],
+      "title": "PolicyInput",
+      "type": "object"
+    },
+    "PortWeight": {
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "weight": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Weight",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "port",
+        "weight"
+      ],
+      "title": "PortWeight",
+      "type": "object"
+    },
+    "RateLimitSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "target_type": {
+          "enum": [
+            "switch",
+            "flow"
+          ],
+          "title": "Target Type",
+          "type": "string"
+        },
+        "switch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Switch"
+        },
+        "direction": {
+          "const": "ingress",
+          "default": "ingress",
+          "title": "Direction",
+          "type": "string"
+        },
+        "rate_kbps": {
+          "maximum": 50000,
+          "minimum": 1,
+          "title": "Rate Kbps",
+          "type": "integer"
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrafficMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "target_type",
+        "rate_kbps"
+      ],
+      "title": "RateLimitSpec",
+      "type": "object"
+    },
+    "ResourceIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "type": {
+          "enum": [
+            "rate_limit",
+            "load_profile"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "enabled": {
+          "const": true,
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "title": "ResourceIdentity",
+      "type": "object"
+    },
+    "ResourcePolicyInput": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/ResourceIdentity"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RateLimitSpec"
+            },
+            {
+              "$ref": "#/$defs/LoadProfileSpec"
+            }
+          ],
+          "title": "Proposal"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "constraints": {
+          "$ref": "#/$defs/Constraints"
+        }
+      },
+      "required": [
+        "schema_version",
+        "policy",
+        "scope",
+        "proposal"
+      ],
+      "title": "ResourcePolicyInput",
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": false,
+      "properties": {
+        "network_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Network Id",
+          "type": "string"
+        },
+        "switches": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Switches",
+          "type": "array"
+        }
+      },
+      "required": [
+        "network_id",
+        "switches"
+      ],
+      "title": "Scope",
+      "type": "object"
+    },
+    "TrafficMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "destination": {
+          "title": "Destination",
+          "type": "string"
+        },
+        "direction": {
+          "default": "unidirectional",
+          "enum": [
+            "unidirectional",
+            "bidirectional"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "protocol": {
+          "default": "any",
+          "enum": [
+            "any",
+            "tcp",
+            "udp",
+            "icmp"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "source_ports": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Ports"
+        },
+        "destination_ports": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Ports"
+        }
+      },
+      "required": [
+        "source",
+        "destination"
+      ],
+      "title": "TrafficMatch",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/PolicyInput"
+    },
+    {
+      "$ref": "#/$defs/ResourcePolicyInput"
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LLNet durable policy definition v1",
+  "description": "Structural contract; backend enforces typed context, match semantics and resource bounds. Preview objects are not accepted."
+}

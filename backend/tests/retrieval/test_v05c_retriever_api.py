@@ -45,7 +45,9 @@ class RetrieverApiTests(unittest.TestCase):
         self.assertTrue(self.client.post('/v1/retrieve', json=body).json()['index_cache_hit'])
 
     def test_disabled_capability_rejected(self):
-        r = self.client.post('/v1/retrieve', json={'text':'rate limit h1', 'capability':'rate_limit'})
+        from app.capabilities.registry import CapabilityUnavailable
+        with patch('app.intents.retrieval.corpus.require_enabled', side_effect=CapabilityUnavailable('capability_disabled')):
+            r = self.client.post('/v1/retrieve', json={'text':'rate limit h1', 'capability':'rate_limit'})
         self.assertEqual(422, r.status_code)
 
     def test_invalid_request_rejected(self):

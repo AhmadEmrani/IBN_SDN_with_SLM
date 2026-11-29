@@ -39,14 +39,18 @@ class CapabilityBoundariesTests(unittest.TestCase):
     def test_catalog_has_all_capabilities(self):
         self.assertEqual(set(read_catalog()), {"firewall", "rate_limit", "load_profile"})
 
-    def test_only_firewall_enabled(self):
-        self.assertEqual(enabled_map(), {"firewall": True, "rate_limit": False, "load_profile": False})
+    def test_all_preview_capabilities_enabled(self):
+        self.assertEqual(enabled_map(), {"firewall": True, "rate_limit": True, "load_profile": True})
 
     def test_disabled_does_not_auto_activate(self):
-        with self.assertRaises(CapabilityUnavailable):
-            require_enabled("rate_limit")
-        with self.assertRaises(CapabilityUnavailable):
-            require_enabled("load_profile")
+        def disable_new(catalog):
+            for entry in catalog["capabilities"]:
+                if entry["id"] != "firewall":
+                    entry["enabled"] = False
+        path = self.fixture_catalog(disable_new)
+        for capability in ("rate_limit", "load_profile"):
+            with self.assertRaises(CapabilityUnavailable):
+                require_enabled(capability, path=path)
 
     def test_unknown_fail_closed(self):
         with self.assertRaises(CapabilityUnavailable):
@@ -57,8 +61,8 @@ class CapabilityBoundariesTests(unittest.TestCase):
         with self.assertRaises(CapabilityConfigurationError):
             read_catalog(path)
 
-    def test_enabled_but_missing_handler_rejected(self):
-        path = self.fixture_catalog(lambda c: c["capabilities"][1].update(enabled=True))
+    def test_enabled_but_missing_contract_rejected(self):
+        path = self.fixture_catalog(lambda c: c["capabilities"][1].update(prompt=None))
         with self.assertRaises(CapabilityConfigurationError):
             read_catalog(path)
 
@@ -76,9 +80,10 @@ class CapabilityBoundariesTests(unittest.TestCase):
         self.assertEqual(output["compiled_flows"][0]["actions"], [])
 
     def test_disabled_preview_cannot_generate_flows(self):
-        with self.assertRaises(PreviewNotSupported):
-            build_preview({**READY, "capability": "rate_limit"}, context=CONTEXT,
-                          network_id="lab", intent_id="test-rate", allow_fixture=True)
+        with patch("app.intents.preview.require_enabled", side_effect=CapabilityUnavailable("capability_disabled")):
+            with self.assertRaises(PreviewNotSupported):
+                build_preview({**READY, "capability": "rate_limit"}, context=CONTEXT,
+                              network_id="lab", intent_id="test-rate", allow_fixture=True)
 
     def test_preview_rejects_nonready(self):
         with self.assertRaises(PreviewNotSupported):

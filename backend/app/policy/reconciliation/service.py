@@ -16,6 +16,7 @@ from app.infrastructure.ryu import ryu_adapter as ryu
 from app.infrastructure.database.session import SessionLocal
 from app.policy.persistence.models import FlowDeployment, PolicyOperation, PolicyRecord, ReconciliationFinding
 from app.policy.persistence.models.scope_reservation import ScopeReservation
+from app.policy.persistence.models.resource import ResourceDeployment
 from app.policy.reconciliation.observer import InvalidObservation, compare, extra_finding_key, signature
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,8 @@ def _plans(factory) -> list[dict]:
     """Detached read-only plan; never keep an ORM transaction open during Ryu IO."""
     with factory() as db:
         policies = {p.id: p for p in db.scalars(select(PolicyRecord)).all()}
-        deployments = db.scalars(select(FlowDeployment)).all()
+        resource_owners = set(db.scalars(select(ResourceDeployment.policy_id)))
+        deployments = [r for r in db.scalars(select(FlowDeployment)) if r.policy_id not in resource_owners]
         busy = set(db.scalars(select(PolicyOperation.policy_id).where(
             PolicyOperation.status.in_(BUSY_STATUSES))).all())
         reserved = set(db.scalars(select(ScopeReservation.dpid)).all())
@@ -247,7 +249,7 @@ def _save(factory, plan: dict, reading: dict, now: datetime) -> dict:
     return stats
 
 
-def observe_once(*, session_factory=None, adapter=ryu, now: datetime | None = None) -> dict:
+def _observe_flows_once(*, session_factory=None, adapter=ryu, now: datetime | None = None) -> dict:
     """One bounded scan: read network and write observation evidence only."""
     factory = session_factory or SessionLocal
     now = now or datetime.now(timezone.utc)
@@ -277,3 +279,17 @@ def observe_once(*, session_factory=None, adapter=ryu, now: datetime | None = No
             totals[key] += value
     logger.info('LLNet observation %s', totals)
     return totals
+
+
+def observe_once(*, session_factory=None, adapter=ryu, now: datetime | None = None) -> dict:
+    """Runtime scan: legacy flow evidence plus typed resource observations."""
+    # Explicit fake/legacy adapters continue to exercise the flow-only contract.
+    if adapter is ryu:
+        from app.policy.reconciliation.recovery import quarantine_expired
+        from app.policy.reconciliation.resource_observer import observe_resources
+        expired = quarantine_expired(session_factory=session_factory, now=now)
+        stats = _observe_flows_once(session_factory=session_factory, adapter=adapter, now=now)
+        stats['expired_operations'] = expired
+        stats['resources'] = observe_resources(session_factory=session_factory, now=now)
+        return stats
+    return _observe_flows_once(session_factory=session_factory, adapter=adapter, now=now)

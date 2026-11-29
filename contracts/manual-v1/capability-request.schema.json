@@ -1,0 +1,258 @@
+{
+  "$defs": {
+    "LoadProfileSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "switch": {
+          "title": "Switch",
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/TrafficMatch"
+        },
+        "port_weights": {
+          "items": {
+            "$ref": "#/$defs/PortWeight"
+          },
+          "maxItems": 16,
+          "minItems": 2,
+          "title": "Port Weights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "switch",
+        "match",
+        "port_weights"
+      ],
+      "title": "LoadProfileSpec",
+      "type": "object"
+    },
+    "PortWeight": {
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "weight": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Weight",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "port",
+        "weight"
+      ],
+      "title": "PortWeight",
+      "type": "object"
+    },
+    "RateLimitSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "target_type": {
+          "enum": [
+            "switch",
+            "flow"
+          ],
+          "title": "Target Type",
+          "type": "string"
+        },
+        "switch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Switch"
+        },
+        "direction": {
+          "const": "ingress",
+          "default": "ingress",
+          "title": "Direction",
+          "type": "string"
+        },
+        "rate_kbps": {
+          "maximum": 50000,
+          "minimum": 1,
+          "title": "Rate Kbps",
+          "type": "integer"
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrafficMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "target_type",
+        "rate_kbps"
+      ],
+      "title": "RateLimitSpec",
+      "type": "object"
+    },
+    "TrafficMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "destination": {
+          "title": "Destination",
+          "type": "string"
+        },
+        "direction": {
+          "default": "unidirectional",
+          "enum": [
+            "unidirectional",
+            "bidirectional"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "protocol": {
+          "default": "any",
+          "enum": [
+            "any",
+            "tcp",
+            "udp",
+            "icmp"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "source_ports": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Ports"
+        },
+        "destination_ports": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 16,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Destination Ports"
+        }
+      },
+      "required": [
+        "source",
+        "destination"
+      ],
+      "title": "TrafficMatch",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "capability": {
+      "enum": [
+        "rate_limit",
+        "load_profile"
+      ],
+      "title": "Capability",
+      "type": "string"
+    },
+    "proposal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RateLimitSpec"
+        },
+        {
+          "$ref": "#/$defs/LoadProfileSpec"
+        }
+      ],
+      "title": "Proposal"
+    }
+  },
+  "required": [
+    "capability",
+    "proposal"
+  ],
+  "title": "Stage 6 manual laboratory request v1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "capability": {
+            "const": "rate_limit"
+          }
+        },
+        "required": [
+          "capability"
+        ]
+      },
+      "then": {
+        "properties": {
+          "proposal": {
+            "$ref": "#/$defs/RateLimitSpec"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "capability": {
+            "const": "load_profile"
+          }
+        },
+        "required": [
+          "capability"
+        ]
+      },
+      "then": {
+        "properties": {
+          "proposal": {
+            "$ref": "#/$defs/LoadProfileSpec"
+          }
+        }
+      }
+    }
+  ],
+  "description": "Structural schema only. Backend Pydantic validators enforce cross-field semantics, host inventory and valid paths."
+}

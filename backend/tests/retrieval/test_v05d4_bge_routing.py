@@ -31,12 +31,12 @@ class RouterTests(unittest.TestCase):
     def test_firewall_selected(self):
         r=self.route('Block TCP traffic from h1 to h2')
         self.assertEqual(r['capability'],'firewall');self.assertTrue(r['supported'])
-    def test_rate_detected_but_disabled(self):
+    def test_rate_detected_and_selected(self):
         r=self.route('Throttle network bandwidth to 10Mbps')
-        self.assertEqual(r['capability'],'rate_limit');self.assertEqual(r['routing_status'],'unsupported')
-    def test_load_detected_but_disabled(self):
-        r=self.route('Simulate a synthetic network workload')
-        self.assertEqual(r['capability'],'load_profile');self.assertEqual(r['routing_status'],'unsupported')
+        self.assertEqual(r['capability'],'rate_limit');self.assertEqual(r['routing_status'],'selected')
+    def test_weighted_load_detected_and_selected(self):
+        r=self.route('Distribute traffic across weighted paths')
+        self.assertEqual(r['capability'],'load_profile');self.assertEqual(r['routing_status'],'selected')
     def test_vague_no_forced_firewall(self):
         r=self.route('Make the network faster');self.assertEqual(r['routing_status'],'ambiguous')
     def test_unknown_no_forced_firewall(self):

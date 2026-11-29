@@ -1,6 +1,8 @@
 # Firewall create rules v1
 
 Output contract_version 1.0 and capability firewall. Only IPv4 deny is supported.
+The lab fixture has hosts h1, h2, h3. Other symbolic hosts are unknown.
+Ready proposal keys: source, destination, direction, protocol, source_ports, destination_ports, action.
 Preserve host references, explicit IPv4 addresses/CIDRs, and explicit any.
 Use authoritative supplied host inventory; unknown host -> unknown_host clarification.
 Never convert missing endpoints to any. Missing destination -> missing_destination.

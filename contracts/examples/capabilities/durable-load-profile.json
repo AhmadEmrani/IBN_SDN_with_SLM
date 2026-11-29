@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "policy": {
+    "name": "group",
+    "type": "load_profile"
+  },
+  "scope": {
+    "network_id": "diamond",
+    "switches": [
+      "101"
+    ]
+  },
+  "proposal": {
+    "switch": "s1",
+    "match": {
+      "source": "h1",
+      "destination": "h4",
+      "protocol": "udp"
+    },
+    "port_weights": [
+      {
+        "port": 2,
+        "weight": 70
+      },
+      {
+        "port": 3,
+        "weight": 30
+      }
+    ]
+  }
+}

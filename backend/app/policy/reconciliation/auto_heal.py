@@ -68,4 +68,7 @@ def auto_heal_once(*, session_factory=None, adapter=ryu, sleep=time.sleep,
         if result.status == 'unresolved':
             logger.error('Auto-heal UNRESOLVED; do not replay operation=%s', result.operation_id)
         return outcome  # At most one staged repair operation per cycle.
+    if adapter is ryu:
+        from app.policy.reconciliation.resource_observer import stage_resource_repair
+        return stage_resource_repair(session_factory=factory, now=now, max_age_seconds=max_age_seconds)
     return None

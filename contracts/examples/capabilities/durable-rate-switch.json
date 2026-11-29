@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "policy": {
+    "name": "rate",
+    "type": "rate_limit"
+  },
+  "scope": {
+    "network_id": "diamond",
+    "switches": [
+      "101"
+    ]
+  },
+  "proposal": {
+    "target_type": "switch",
+    "switch": "s1",
+    "rate_kbps": 10000
+  }
+}

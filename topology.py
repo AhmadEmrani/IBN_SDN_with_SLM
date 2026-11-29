@@ -1,24 +1,25 @@
-from mininet.net import Mininet
-from mininet.node import RemoteController, OVSKernelSwitch
-from mininet.cli import CLI
-from mininet.log import setLogLevel, info
+#!/usr/bin/env python3
+"""Select one lab topology; default remains the legacy single-switch network."""
+import argparse
+import subprocess
 
-def create_topology():
-    setLogLevel('info')
-    net = Mininet(controller=RemoteController, switch=OVSKernelSwitch)
-    net.addController('c0', controller=RemoteController, ip='172.20.0.10', port=6653)
-    s1 = net.addSwitch('s1', protocols='OpenFlow13')
-    h1 = net.addHost('h1', ip='10.0.0.1')
-    h2 = net.addHost('h2', ip='10.0.0.2')
-    h3 = net.addHost('h3', ip='10.0.0.3')
-    for h in (h1, h2, h3):
-        net.addLink(h, s1)
-    net.start()
-    info('*** Entering CLI\n')
-    try:
-        CLI(net)
-    finally:
-        net.stop()
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--topology', choices=('single-switch', 'diamond'), default='single-switch')
+    args = parser.parse_args()
+    bridges = subprocess.check_output(['ovs-vsctl', 'list-br'], text=True).strip()
+    if bridges:
+        parser.error('OVS bridges already exist; exit the current Mininet CLI before switching topology')
+    if args.topology == 'single-switch':
+        from labs.topologies.single_switch import create_topology
+        create_topology()
+    else:
+        from labs.topologies.diamond import run
+        from mininet.log import setLogLevel
+        setLogLevel('info')
+        run()
+
 
 if __name__ == '__main__':
-    create_topology()
+    main()
