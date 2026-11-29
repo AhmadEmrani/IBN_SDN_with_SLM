@@ -57,7 +57,7 @@ class OrchestratorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(called[1][1]['temperature'], 0)
         self.assertNotIn('response_format', called[1][1])
         self.assertEqual(called[1][1]['max_tokens'], 1024)
-        self.assertIn('\n {', called[1][1]['stop'])
+        self.assertEqual(called[1][1]['stop'], ['\nNote:'])
         self.assertNotIn('Output schema (JSON)', called[1][1]['messages'][0]['content'])
         self.assertIn('Do not invent hosts.', called[1][1]['messages'][0]['content'])
 

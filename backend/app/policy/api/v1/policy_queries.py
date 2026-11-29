@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 from app.infrastructure.database.session import get_db
 from app.policy.persistence.models import PolicyRecord, PolicyOperation, FlowDeployment
 from app.infrastructure.ryu import ryu_adapter as ryu
+from app.policy.reconciliation.resource_status import resource_rows, present_resource, resource_status
+from app.policy.lifecycle.resource_conflicts import DIAMOND_DPIDS
+from app.policy.persistence.models import ReconciliationFinding
 
 router = APIRouter(prefix='/policies', tags=['Policy Queries'])
 
@@ -51,6 +54,8 @@ def status(policy_id: str, db: Session = Depends(get_db)):
     if row.applied_state == 'unknown':
         return {'id': policy_id, 'in_sync': None, 'reason': 'actual_state_unknown',
                 'desired_state': row.desired_state, 'applied_state': row.applied_state}
+    if resource_rows(db, row.id) or set(int(d) for d in row.definition.get('scope', {}).get('switches', [])) & DIAMOND_DPIDS:
+        return resource_status(db, row)
     expected = row.compiled_flows if row.desired_state == 'enabled' else []
     try:
         # Count currently observed relevant flows, including unexpected stale
@@ -61,6 +66,13 @@ def status(policy_id: str, db: Session = Depends(get_db)):
     return {'id': policy_id, 'expected': len(expected), 'observed': observed,
             'in_sync': observed == len(expected), 'desired_state': row.desired_state,
             'applied_state': row.applied_state}
+
+
+@router.get('/{policy_id}/resources')
+def resources(policy_id: str, db: Session = Depends(get_db)):
+    if db.get(PolicyRecord, policy_id) is None:
+        raise HTTPException(404, detail='Policy not found')
+    return [present_resource(r) for r in resource_rows(db, policy_id)]
 
 
 @router.get('/{policy_id}/deployments')
@@ -76,3 +88,25 @@ def deployments(policy_id: str, db: Session = Depends(get_db)):
         'deployment_status': r.deployment_status,
         'last_observed_at': r.last_observed_at,
     } for r in rows]
+
+
+@router.get('/{policy_id}/findings')
+def findings(policy_id: str, db: Session = Depends(get_db)):
+    if db.get(PolicyRecord, policy_id) is None:
+        raise HTTPException(404, detail='Policy not found')
+    rows = db.scalars(select(ReconciliationFinding).where(ReconciliationFinding.policy_id == policy_id)
+                      .order_by(ReconciliationFinding.first_seen_at)).all()
+    return [{'id': r.id, 'kind': r.kind, 'dpid': r.dpid, 'confirmed_at': r.confirmed_at,
+             'resolved_at': r.resolved_at, 'consecutive_count': r.consecutive_count,
+             'last_seen_at': r.last_seen_at, 'evidence': r.evidence} for r in rows]
+
+
+@router.get('/{policy_id}/operations')
+def policy_operations(policy_id: str, db: Session = Depends(get_db)):
+    if db.get(PolicyRecord, policy_id) is None:
+        raise HTTPException(404, detail='Policy not found')
+    rows = db.scalars(select(PolicyOperation).where(PolicyOperation.policy_id == policy_id)
+                      .order_by(PolicyOperation.created_at)).all()
+    return [{'id': r.id, 'operation_type': r.operation_type, 'status': r.status,
+             'airflow_run_id': r.airflow_run_id, 'error_code': r.error_code,
+             'created_at': r.created_at, 'finished_at': r.finished_at} for r in rows]

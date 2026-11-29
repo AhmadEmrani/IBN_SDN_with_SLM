@@ -160,7 +160,10 @@ async def _generate(messages: list[dict], client: httpx.AsyncClient) -> str:
     try:
         response = await client.post(PHI_URL + '/v1/chat/completions', json={
             'messages': messages, 'temperature': 0, 'max_tokens': 1024, 'stream': False,
-            'stop': ['\n {', '\n{', '\n```']}, timeout=TIMEOUT_SECONDS)
+            # This llama.cpp build cannot initialize the JSON grammar sampler.
+            # Stop at the observed line-delimited explanatory heading instead.
+            # Never stop at an opening brace or extract JSON from a longer reply.
+            'stop': ['\nNote:']}, timeout=TIMEOUT_SECONDS)
         response.raise_for_status()
         choice = response.json()['choices'][0]
         raw = choice['message']['content']

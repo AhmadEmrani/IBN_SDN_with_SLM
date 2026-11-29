@@ -78,7 +78,7 @@ def validate(root):
         if 'policy-manager/' in p.read_text() or 'app.cli.' in p.read_text():errors.append(f'{p.name}: stale runtime path')
     ini=(backend/'alembic.ini').read_text();assert '%(here)s/migrations' in ini
     versions=sorted(p.name for p in (backend/'migrations/versions').glob('*.py'))
-    assert len(versions)==3, 'existing revision count changed'
+    assert len(versions)==4 and '0004_resource_lifecycle.py' in versions, 'unexpected migration layout'
     assert (app/'static/swagger-ui-bundle.js').is_file() and (app/'static/swagger-ui.css').is_file()
     if errors: raise AssertionError('\n'.join(errors))
     print(f'PASS static: {len(modules)} Python modules parsed, import graph, Docker COPY closure, preview isolation, migration layout')

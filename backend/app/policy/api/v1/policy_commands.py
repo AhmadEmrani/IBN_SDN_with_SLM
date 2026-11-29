@@ -1,6 +1,6 @@
 """HTTP adapters only. Commands stage durable operations; no Ryu calls here."""
 from fastapi import APIRouter, Header, HTTPException
-from app.capabilities.firewall.schema import PolicyInput
+from app.policy.domain.policy_contract import PolicyDefinition
 from app.policy.domain.operation_schema import OperationAccepted
 from app.policy.lifecycle.submission_service import submit, SubmissionError
 
@@ -8,7 +8,7 @@ router = APIRouter(prefix='/policies', tags=['Policy Commands'])
 
 
 def _submit(kind: str, *, client: str, key: str, policy_id: str | None = None,
-            policy: PolicyInput | None = None, expected_revision: int | None = None):
+            policy: PolicyDefinition | None = None, expected_revision: int | None = None):
     try:
         return submit(kind, requester=client, key=key, policy_id=policy_id,
                       policy=policy, expected_revision=expected_revision).as_dict()
@@ -17,14 +17,14 @@ def _submit(kind: str, *, client: str, key: str, policy_id: str | None = None,
 
 
 @router.post('', status_code=202, response_model=OperationAccepted)
-def create(policy: PolicyInput,
+def create(policy: PolicyDefinition,
            idempotency_key: str = Header(..., alias='Idempotency-Key', min_length=1, max_length=160),
            client_id: str = Header('local-lab', alias='X-Client-Id', min_length=1, max_length=128)):
     return _submit('create', client=client_id, key=idempotency_key, policy=policy)
 
 
 @router.patch('/{policy_id}', status_code=202, response_model=OperationAccepted)
-def update(policy_id: str, policy: PolicyInput,
+def update(policy_id: str, policy: PolicyDefinition,
            if_match: int = Header(..., alias='If-Match'),
            idempotency_key: str = Header(..., alias='Idempotency-Key', min_length=1, max_length=160),
            client_id: str = Header('local-lab', alias='X-Client-Id', min_length=1, max_length=128)):

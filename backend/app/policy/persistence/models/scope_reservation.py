@@ -7,7 +7,8 @@ from app.infrastructure.database.session import Base
 
 class ScopeReservation(Base):
     __tablename__ = 'scope_reservations'
-    __table_args__ = (Index('ix_scope_reservations_operation', 'operation_id'),)
+    __table_args__ = (Index('ix_scope_reservations_operation', 'operation_id'),
+                      Index('uq_scope_physical_dpid', 'dpid', unique=True))
 
     network_id: Mapped[str] = mapped_column(String(100), primary_key=True)
     dpid: Mapped[int] = mapped_column(BigInteger, primary_key=True)

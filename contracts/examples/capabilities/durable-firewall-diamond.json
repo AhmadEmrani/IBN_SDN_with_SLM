@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "policy": {
+    "name": "drop",
+    "type": "firewall"
+  },
+  "scope": {
+    "network_id": "diamond",
+    "switches": [
+      "101"
+    ]
+  },
+  "match": {
+    "source": {
+      "value": "10.6.0.1"
+    },
+    "destination": {
+      "value": "10.6.0.4"
+    },
+    "protocol": "udp"
+  },
+  "action": {
+    "type": "deny"
+  }
+}

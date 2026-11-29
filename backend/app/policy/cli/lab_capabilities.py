@@ -14,8 +14,8 @@ def main():
     parser.add_argument('--confirm-isolated-lab', action='store_true')
     parser.add_argument('--confirm-orphan', action='store_true')
     args = parser.parse_args()
-    if args.command in ('apply', 'remove') and not args.confirm_isolated_lab:
-        parser.error('network mutations require --confirm-isolated-lab')
+    if args.command in ('apply', 'remove'):
+        parser.error('Manual mutation retired; use durable /api/v1/policies operations')
     if args.confirm_orphan and args.command != 'remove':
         parser.error('--confirm-orphan only valid for remove')
     adapter = None

@@ -14,3 +14,6 @@ __all__ = [
 
 from app.policy.persistence.models.reconciliation import ReconciliationFinding
 __all__.append("ReconciliationFinding")
+
+from app.policy.persistence.models.resource import ResourceDeployment
+__all__.append("ResourceDeployment")

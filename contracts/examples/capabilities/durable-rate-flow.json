@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "policy": {
+    "name": "rate",
+    "type": "rate_limit"
+  },
+  "scope": {
+    "network_id": "diamond",
+    "switches": [
+      "101"
+    ]
+  },
+  "proposal": {
+    "target_type": "flow",
+    "rate_kbps": 5000,
+    "match": {
+      "source": "h1",
+      "destination": "h4",
+      "protocol": "udp"
+    }
+  }
+}
