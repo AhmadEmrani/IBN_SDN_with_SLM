@@ -192,6 +192,11 @@ def run_operation(operation_id: str, *, session_factory=None, adapter=None, slee
     if token is None:
         return status
     try:
+        from app.policy.safety.gate import execution_gate
+        gate = execution_gate(factory, operation_id)
+        if not gate.allowed:
+            return _finalize(factory, operation_id, token,
+                DeploymentResult('failed', gate.code, 'Mandatory safety gate refused network execution', False, False))
         plan = _plan(factory, operation_id, token)
         verify = lambda: _set_verifying(factory, operation_id, token)
         if plan['resource_plan'] is not None:

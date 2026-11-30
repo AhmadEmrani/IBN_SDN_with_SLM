@@ -234,6 +234,9 @@ def apply(finding_id: str, *, session_factory=None, adapter=ryu, sleep=time.slee
           requester_id: str = 'system:reconciler',
           idempotency_key: str | None = None) -> RepairResult:
     """Safe one-flow repair; manual by default, or one idempotent auto trigger."""
+    from app.policy.safety.gate import mode
+    if mode() != 'lab':
+        raise RepairRefused('DIGITAL_TWIN_REQUIRED: legacy direct repair disabled')
     factory = session_factory or SessionLocal
     operation_id = _stage(factory, finding_id, requester_id=requester_id,
                           idempotency_key=idempotency_key)
