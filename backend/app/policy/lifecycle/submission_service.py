@@ -210,6 +210,15 @@ def _change_inner(db, *, kind, policy_id, policy, expected_revision, requester, 
     return Submitted(policy_id, op.id, op.status, True)
 
 
+def stage_create_in_transaction(db, policy, *, requester: str, key: str) -> Submitted:
+    """Stage a validated create in a caller-owned transaction; no network IO."""
+    if not (requester and key) or len(requester) > 128 or len(key) > 160:
+        raise SubmissionError('Valid requester and key required', 422)
+    policy = parse_policy(policy.model_dump(mode='json'))
+    return _create_inner(db, policy, requester=requester, key=key,
+                         fp=_fingerprint('create', None, policy.model_dump(mode='json'), None))
+
+
 def submit(kind: str, *, requester: str, key: str, policy_id: str | None = None,
            policy: PolicyDefinition | None = None, expected_revision: int | None = None,
            session_factory=None) -> Submitted:

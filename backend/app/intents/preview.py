@@ -1,5 +1,7 @@
 """Capability-dispatched read-only candidate artifacts."""
 from app.capabilities.firewall.preview import _firewall_preview
+from app.capabilities.diamond_context import require_diamond
+from app.capabilities.lab_topology import DPIDS
 from app.capabilities.rate_limit.preview import build as rate_preview
 from app.capabilities.load_profile.preview import build as load_preview
 from app.capabilities.preview_artifact import FirewallPreview, PREVIEW_ADAPTER
@@ -12,7 +14,15 @@ class PreviewNotSupported(ValueError):
 
 
 def firewall_preview(result, *, context, network_id, intent_id, allow_fixture):
-    if network_id != 'lab':
+    if network_id == 'diamond':
+        require_diamond(context, network_id, allow_fixture)
+        # Adapt the shared trusted Diamond inventory to the legacy firewall
+        # adapter. All four switches enforce the same deny rule; this remains
+        # path-independent under SELECT forwarding. No live discovery claim.
+        switches = [str(dpid) for dpid in DPIDS.values()]
+        context = {**context, 'switches': switches, 'default_switches': switches,
+                   'default_priority': 100}
+    elif network_id != 'lab':
         raise PreviewNotSupported('firewall_preview_network_mismatch')
     legacy = _firewall_preview(result, context=context, network_id=network_id,
                                intent_id=intent_id, allow_fixture=allow_fixture)

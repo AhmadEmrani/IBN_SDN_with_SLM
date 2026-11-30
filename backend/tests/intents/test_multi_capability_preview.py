@@ -72,7 +72,12 @@ class ContractsAndPreview(unittest.TestCase):
         self.assertEqual(artifact['compiled_flows'][0]['match']['tcp_dst'], 443)
         self.assertEqual(artifact['compiled_flows'][0]['actions'], [])
         self.assertEqual(artifact['compiled_flows'][0]['priority'], 1100)
-        with self.assertRaises(ValueError): preview(result)
+        diamond = preview(result)
+        self.assertEqual(diamond['policy']['scope']['switches'], ['101', '102', '103', '104'])
+        self.assertEqual(diamond['policy']['match']['source']['value'], '10.6.0.1/32')
+        self.assertEqual(len(diamond['compiled_flows']), 4)
+        self.assertTrue(all(f['match']['tcp_dst'] == 443 and f['actions'] == [] for f in diamond['compiled_flows']))
+        with self.assertRaises(ValueError): preview(result, allow=False)
 
     def test_firewall_adapter_rejects_new_ready_capability(self):
         from app.capabilities.firewall.adapter import adapt_model_result, IntentContractError

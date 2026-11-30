@@ -73,6 +73,8 @@ services:
     build: *policy-build
     container_name: llnet-policy-api
     environment:
+      LLNET_SAFETY_MODE: ${LLNET_SAFETY_MODE:-lab}
+      LLNET_INTENT_API_URL: http://intent-orchestrator:8094
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-llnet}
       RYU_URL: http://ryu-controller:8080
       LLNET_INTERNAL_TOKEN: ${LLNET_INTERNAL_TOKEN:?Set LLNET_INTERNAL_TOKEN in .env}
@@ -172,6 +174,7 @@ services:
   policy-dispatcher:
     build: *policy-build
     environment:
+      LLNET_SAFETY_MODE: ${LLNET_SAFETY_MODE:-lab}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-llnet}
       AIRFLOW_API_URL: http://airflow-api-server:8080
       AIRFLOW_USERNAME: llnet
@@ -187,6 +190,7 @@ services:
   policy-reconciler:
     build: *policy-build
     environment:
+      LLNET_SAFETY_MODE: ${LLNET_SAFETY_MODE:-lab}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-llnet}
       RYU_URL: http://ryu-controller:8080
       LLNET_AUTO_HEAL: ${LLNET_AUTO_HEAL:-false}

@@ -17,3 +17,6 @@ __all__.append("ReconciliationFinding")
 
 from app.policy.persistence.models.resource import ResourceDeployment
 __all__.append("ResourceDeployment")
+
+from app.policy.persistence.models.workflow import IntentWorkflow, IntentCandidate, IntentApproval, IntentEvent
+__all__ += ["IntentWorkflow", "IntentCandidate", "IntentApproval", "IntentEvent"]
