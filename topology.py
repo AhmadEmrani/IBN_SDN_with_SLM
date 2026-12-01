@@ -6,7 +6,7 @@ import subprocess
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--topology', choices=('single-switch', 'diamond'), default='single-switch')
+    parser.add_argument('--topology', choices=('single-switch', 'diamond', 'tree', 'mesh'), default='single-switch')
     args = parser.parse_args()
     bridges = subprocess.check_output(['ovs-vsctl', 'list-br'], text=True).strip()
     if bridges:
@@ -14,6 +14,9 @@ def main():
     if args.topology == 'single-switch':
         from labs.topologies.single_switch import create_topology
         create_topology()
+    elif args.topology in ('tree', 'mesh'):
+        from digital_twin.lab.generic_topologies import run
+        run(args.topology)
     else:
         from labs.topologies.diamond import run
         from mininet.log import setLogLevel

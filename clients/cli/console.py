@@ -37,4 +37,4 @@ class Terminal:
 
     def banner(self):
         self.console.print(Panel('LLNet | Intent-Based Networking\nSLM · SDN · Digital Twin-ready', border_style='cyan'))
-        self.log('WARN', 'Stage 6G isolated lab: Digital Twin not implemented. Full automation is blocked.')
+        self.log('WARN', 'Isolated lab: Twin is available for separate experiments only. Mandatory safety validation and full automation are not enabled (Stage 8).')

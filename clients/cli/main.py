@@ -6,6 +6,7 @@ import time
 from uuid import uuid4
 from clients.cli.api_client import API, APIError
 from clients.cli.console import Terminal
+from clients.cli.twin import TwinConsole
 
 TERMINAL = {'succeeded', 'failed', 'rejected', 'unresolved', 'blocked', 'cancelled', 'needs_clarification', 'unsupported'}
 
@@ -194,10 +195,11 @@ class ConsoleApp:
                    '4': self.list_policies, '5': lambda: self.policy_command('inspect'),
                    '6': lambda: self.policy_command('update'), '7': lambda: self.policy_command('enable'),
                    '8': lambda: self.policy_command('disable'), '9': lambda: self.policy_command('delete'),
-                   '10': self.track_operation, '11': self.network_status, '12': self.settings}
+                   '10': self.track_operation, '11': self.network_status, '12': self.settings,
+                   '13': lambda: TwinConsole(self.term).run()}
         while True:
             self.term.log('INFO', f'Network: {self.network} | Mode: {self.mode}')
-            self.term.console.print('1 Submit intent   2 Recent intents   3 Resume intent\n4 List policies   5 Inspect policy   6 Update policy\n7 Enable policy   8 Disable policy   9 Delete policy\n10 Track operation   11 Network status   12 Settings   0 Exit')
+            self.term.console.print('1 Submit intent   2 Recent intents   3 Resume intent\n4 List policies   5 Inspect policy   6 Update policy\n7 Enable policy   8 Disable policy   9 Delete policy\n10 Track operation   11 Network status   12 Settings   13 Digital Twin   0 Exit')
             try:
                 choice = self.term.input('Select option', default='1')
                 if choice == '0':
@@ -216,11 +218,15 @@ class ConsoleApp:
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--debug', action='store_true')
+    p.add_argument('--twin', action='store_true', help='Open Twin console directly')
     p.add_argument('--network', choices=('diamond', 'lab'), default='diamond')
     p.add_argument('--mode', choices=('human_approval', 'full_automation'), default='human_approval')
     p.add_argument('--client-id', default='local-lab')
     args = p.parse_args()
-    ConsoleApp(API(requester=args.client_id), Terminal(args.debug), args.network, args.mode).run()
+    if args.twin:
+        TwinConsole(Terminal(args.debug)).run()
+    else:
+        ConsoleApp(API(requester=args.client_id), Terminal(args.debug), args.network, args.mode).run()
 
 
 if __name__ == '__main__':

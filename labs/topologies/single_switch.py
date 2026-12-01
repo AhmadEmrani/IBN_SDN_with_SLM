@@ -1,3 +1,4 @@
+from digital_twin.lab.inventory import inventory_server
 from mininet.net import Mininet
 from mininet.node import RemoteController, OVSKernelSwitch
 from mininet.cli import CLI
@@ -16,7 +17,8 @@ def create_topology():
     net.start()
     info('*** Entering CLI\n')
     try:
-        CLI(net)
+        with inventory_server(net, "lab"):
+            CLI(net)
     finally:
         net.stop()
 

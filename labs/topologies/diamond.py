@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'backend'))
 from app.capabilities.lab_topology import (BASE_PREFIX, BRIDGES, DPIDS, HOSTS, LINKS,
                                           PORTS, LINK_RATE_KBPS, baseline)
+from digital_twin.lab.inventory import inventory_server
 from mininet.cli import CLI
 from mininet.link import TCLink
 from mininet.log import setLogLevel
@@ -80,7 +81,10 @@ def run():
         with SESSION.open('x') as f:
             json.dump(session, f)
         print(f'Diamond topology READY epoch={epoch}. Leave this CLI open for smoke tests.', flush=True)
-        CLI(net)
+        for name, switch in switches.items():
+            switch.twin_name = name
+        with inventory_server(net, "diamond"):
+            CLI(net)
     finally:
         if SESSION.exists():
             try:
