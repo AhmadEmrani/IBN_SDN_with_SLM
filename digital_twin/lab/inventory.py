@@ -4,6 +4,8 @@ No shell interpolation or arbitrary commands through HTTP. The network namespace
 and session epoch identify this live instance, not a topology template.
 """
 import contextlib
+import fcntl
+import tempfile
 import json
 import os
 from pathlib import Path
@@ -114,6 +116,63 @@ def observe(net, network_id, epoch):
             'switches':switches,'hosts':hosts,'ports':ports,'links':links}
 
 
+def session_owner_alive(record):
+    """Legacy records have PID + Linux process start ticks; PID alone is unsafe."""
+    if not isinstance(record, dict) or type(record.get('owner')) is not int or record['owner'] <= 0 or not isinstance(record.get('start'), str) or not record['start'].isdigit():
+        raise RuntimeError('invalid_inventory_session; inspect manually')
+    try:
+        return proc_start(record['owner']) == record['start']
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+
+@contextlib.contextmanager
+def session_lease(session, path=None):
+    """Serialize publishers, recover dead legacy owners, publish atomically.
+
+    Never unlink the lock inode: all contenders must lock the same inode.
+    Malformed legacy records and permission failures fail closed.
+    """
+    path = SESSION if path is None else Path(path)
+    lock_path = path.with_suffix(path.suffix + '.lock')
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    published = False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('inventory_session_already_active') from None
+        if path.is_symlink():
+            raise RuntimeError('invalid_inventory_session_symlink')
+        if path.exists():
+            try:
+                previous = json.loads(path.read_text())
+            except (ValueError, UnicodeError) as exc:
+                raise RuntimeError('invalid_inventory_session; inspect manually') from exc
+            if session_owner_alive(previous):
+                raise RuntimeError('inventory_session_already_active')
+        temp_fd, temp_name = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
+        try:
+            with os.fdopen(temp_fd, 'w') as stream:
+                json.dump(session, stream)
+            os.replace(temp_name, path)
+            published = True
+        finally:
+            if os.path.exists(temp_name):
+                os.unlink(temp_name)
+        yield
+    finally:
+        try:
+            if published:
+                try:
+                    if json.loads(path.read_text()) == session:
+                        path.unlink()
+                except (OSError, ValueError):
+                    pass
+        finally:
+            os.close(fd)
+
+
 @contextlib.contextmanager
 def inventory_server(net,network_id):
     epoch=uuid4().hex
@@ -136,18 +195,14 @@ def inventory_server(net,network_id):
                 self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
             except Exception as exc:
                 self.send_error(503,type(exc).__name__+': '+str(exc)[:160].replace('\n',' '))
-    server=ThreadingHTTPServer(('0.0.0.0',8077),Handler)
-    server.daemon_threads=True
-    thread=threading.Thread(target=server.serve_forever,daemon=True)
-    try:
-        with SESSION.open('x') as file:json.dump(session,file)
-        thread.start()
-        print(f'[OK] Read-only live inventory: {network_id}, epoch={epoch}',flush=True)
-        yield
-    finally:
-        if thread.is_alive():server.shutdown();thread.join(3)
-        server.server_close()
-        if SESSION.exists():
-            try:
-                if json.loads(SESSION.read_text()).get('owner')==owner:SESSION.unlink()
-            except (OSError,ValueError):pass
+    with session_lease(session):
+        server=ThreadingHTTPServer(('0.0.0.0',8077),Handler)
+        server.daemon_threads=True
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        try:
+            thread.start()
+            print(f'[OK] Read-only live inventory: {network_id}, epoch={epoch}',flush=True)
+            yield
+        finally:
+            if thread.is_alive():server.shutdown();thread.join(3)
+            server.server_close()

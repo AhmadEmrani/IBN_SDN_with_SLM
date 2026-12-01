@@ -199,7 +199,7 @@ class ConsoleApp:
                    '13': lambda: TwinConsole(self.term).run()}
         while True:
             self.term.log('INFO', f'Network: {self.network} | Mode: {self.mode}')
-            self.term.console.print('1 Submit intent   2 Recent intents   3 Resume intent\n4 List policies   5 Inspect policy   6 Update policy\n7 Enable policy   8 Disable policy   9 Delete policy\n10 Track operation   11 Network status   12 Settings   13 Digital Twin   0 Exit')
+            self.term.menu(f'LLNet | {self.network} | {self.mode}', '1 Submit intent   2 Recent intents   3 Resume intent\n4 List policies   5 Inspect policy   6 Update policy\n7 Enable policy   8 Disable policy   9 Delete policy\n10 Track operation   11 Network status   12 Settings   13 Digital Twin   0 Exit')
             try:
                 choice = self.term.input('Select option', default='1')
                 if choice == '0':
@@ -218,15 +218,22 @@ class ConsoleApp:
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--debug', action='store_true')
+    p.add_argument('--tui', action='store_true', help='Fixed header, scrollable output and fixed input')
     p.add_argument('--twin', action='store_true', help='Open Twin console directly')
     p.add_argument('--network', choices=('diamond', 'lab'), default='diamond')
     p.add_argument('--mode', choices=('human_approval', 'full_automation'), default='human_approval')
     p.add_argument('--client-id', default='local-lab')
     args = p.parse_args()
-    if args.twin:
-        TwinConsole(Terminal(args.debug)).run()
+    def run(term):
+        if args.twin:
+            TwinConsole(term).run()
+        else:
+            ConsoleApp(API(requester=args.client_id), term, args.network, args.mode).run()
+    if args.tui:
+        from clients.cli.tui import run_tui
+        run_tui(run, args.debug)
     else:
-        ConsoleApp(API(requester=args.client_id), Terminal(args.debug), args.network, args.mode).run()
+        run(Terminal(args.debug))
 
 
 if __name__ == '__main__':

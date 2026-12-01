@@ -96,3 +96,33 @@ Run separately on `single-switch`, `tree`, `mesh` using `topology.py`; stop
 one topology CLI before starting another. `--fidelity-only` omits hypothetical
 changes (for an already configured supported network). Group traffic split
 accuracy and complete invariant evaluation are not Stage 7 acceptance claims.
+
+## Terminal UI and inventory session recovery
+
+Use `./llnet --tui` for the fullscreen console or `./llnet --tui --twin`
+for the Twin menu directly. The original CLI remains available with `./llnet`
+and `./llnet --twin`. The fullscreen view uses Python curses and the existing
+Rich dependency; it does not add a package, service or database migration.
+Use an interactive terminal (recommended 100 columns by 24 rows or larger).
+Up/Down and Page Up/Page Down scroll the output; F2 follows the latest output;
+Enter submits the bottom input; Esc backs out at an input prompt; Ctrl+Q exits
+at a prompt. While requests are in progress the output can still be scrolled,
+but input and exit are disabled; exiting the UI is not a server-side cancellation.
+The local output buffer retains 20,000 lines; durable experiment records remain
+available through the API. Experiment lists show a summary, with an explicit
+choice to view the full record. Non-live topology views are marked historical.
+
+The inventory session file is protected by a stable advisory lock and published
+with atomic replacement. A valid older session is recovered only when the
+recorded process identity (PID and process start ticks) no longer matches a live
+process. Unknown or malformed legacy records fail closed. The lock inode is not
+removed. This prevents competing inventory publishers; it is not a replacement
+for Mininet/OVS cleanup or the existing bridge guard. Exit the active topology
+normally before switching. After an abrupt stop, if orphan OVS bridges remain,
+run `mn -c` inside the primary Mininet container only after confirming that no
+active lab CLI is using them. The next valid session gets a new epoch.
+
+Run the Twin unit suite and the CLI suite (`python -m unittest discover -s
+clients/cli/tests -v` from the policy image). Final live acceptance also requires
+an inventory recovery test, a TUI run against the actual API, and the previous
+intent workflow regression. No experiment becomes a safety authorization.

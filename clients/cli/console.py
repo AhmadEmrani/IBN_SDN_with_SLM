@@ -35,6 +35,9 @@ class Terminal:
             table.add_row(*(Text(str(v) if v is not None else '-') for v in row))
         self.console.print(table)
 
+    def menu(self, title, lines):
+        self.console.print(lines)
+
     def banner(self):
         self.console.print(Panel('LLNet | Intent-Based Networking\nSLM · SDN · Digital Twin-ready', border_style='cyan'))
         self.log('WARN', 'Isolated lab: Twin is available for separate experiments only. Mandatory safety validation and full automation are not enabled (Stage 8).')

@@ -2,6 +2,11 @@
 import os
 from clients.cli.api_client import API,APIError
 
+def endpoint_label(endpoint, names):
+    if endpoint['kind']=='host':return endpoint['host']
+    return f"{names.get(endpoint['dpid'], endpoint['dpid'])}:{endpoint['port']}"
+
+
 class TwinConsole:
     def __init__(self,term):self.term=term;self.api=API(base=os.getenv('LLNET_TWIN_API','http://digital-twin:8070'))
     def req(self,path,method='GET',body=None,**kw):return self.api.request('/api/v1'+path,method,body,**kw)
@@ -14,7 +19,9 @@ class TwinConsole:
     def network(self):return self.choose(self.req('/networks'),'network',lambda n:f"{n['network_id']} ({n['status']})")['network_id']
     def topology(self,net):
         t=self.req('/networks/'+net+'/topology')
-        for kind,cols,fn in [('switches',['Name','DPID','ID'],lambda r:(r['name'],r['dpid'],r['id'])),('hosts',['Name','IP','MAC','ID'],lambda r:(r['name'],r['ip'],r['mac'],r['id'])),('ports',['DPID','Port','Up','ID'],lambda r:(r['dpid'],r['number'],r['up'],r['id'])),('links',['Endpoint A','Endpoint B','Mbps','Up','ID'],lambda r:(str(r['a']),str(r['b']),r['bandwidth_mbps'],r['up'],r['id']))]:
+        names={r['dpid']:r['name'] for r in t['switches']}
+        if t['status']!='synchronized':self.term.log('WARN','Historical snapshot — not live; '+t['status'])
+        for kind,cols,fn in [('switches',['Name','DPID','ID'],lambda r:(r['name'],r['dpid'],r['id'])),('hosts',['Name','IP','MAC','ID'],lambda r:(r['name'],r['ip'],r['mac'],r['id'])),('ports',['DPID','Port','Up','ID'],lambda r:(r['dpid'],r['number'],r['up'],r['id'])),('links',['Endpoint A','Endpoint B','Mbps','Up','ID'],lambda r:(endpoint_label(r['a'],names),endpoint_label(r['b'],names),r['bandwidth_mbps'],r['up'],r['id']))]:
             self.term.table(kind,cols,[fn(r) for r in t[kind]])
         self.term.log('INFO',f"Snapshot {t['snapshot_id']} | {t['status']} | epoch {t['epoch']}")
         return t
@@ -25,7 +32,9 @@ class TwinConsole:
         spec={'type':kind}
         def host(label,skip=None):return self.choose([r for r in t['hosts'] if r['id']!=skip],label,lambda r:f"{r['name']} {r['ip']}")['id']
         def switch():return self.choose(t['switches'],'switch',lambda r:f"{r['name']} DPID {r['dpid']}")['id']
-        def link():return self.choose(t['links'],'link',lambda r:f"{r['a']} ↔ {r['b']}")['id']
+        def link():
+            names={r['dpid']:r['name'] for r in t['switches']}
+            return self.choose(t['links'],'link',lambda r:f"{endpoint_label(r['a'],names)} ↔ {endpoint_label(r['b'],names)}")['id']
         if kind in ('reachability','minimum_throughput','maximum_throughput','required_path','forbidden_path','group_distribution'):
             src=host('source host');dst=host('destination host',src);proto=self.term.input('Protocol [tcp/udp/icmp/any]',default='tcp');direction=self.term.input('Direction [unidirectional/bidirectional]',default='unidirectional')
             traffic={'source':src,'destination':dst,'protocol':proto,'direction':direction}
@@ -53,10 +62,23 @@ class TwinConsole:
         return {'network_id':net,'name':name,'severity':severity,'enabled':True,'spec':spec}
     def constraints(self,net):
         rows=self.req('/networks/'+net+'/constraints');self.term.table('Constraints',['ID','Revision','Name','Type','Severity','Enabled','Target'],[(r['id'],r['revision'],r['definition']['name'],r['definition']['spec']['type'],r['definition']['severity'],r['definition']['enabled'],r['target_status']) for r in rows]);return rows
+    def experiments(self,net):
+        rows=self.req('/networks/'+net+'/experiments')
+        if not rows:self.term.log('INFO','No experiments');return
+        if self.term.debug:self.term.json(rows);return
+        self.term.table('Experiments',['#','ID','Status','Steps','Safety'],[
+            (i+1,r['id'],r['status'],f"{(r.get('result') or {}).get('verified_steps','-')}/{len(r.get('request',{}).get('changes',[]))}",
+             (r.get('result') or {}).get('safety_decision','-')) for i,r in enumerate(rows)])
+        raw=self.term.input('Experiment # for full JSON (blank=back)',default='')
+        if raw:
+            index=int(raw)
+            if not 1<=index<=len(rows):raise ValueError('Invalid selection')
+            self.term.json(rows[index-1])
+
     def run(self):
         self.term.log('INFO','Digital Twin Stage 7 — inventory, constraints, isolated experiments; no deployment authorization')
         while True:
-            self.term.console.print('1 Networks   2 Synchronize   3 Topology   4 Snapshots\n5 Storage   6 Constraints   7 Create constraint   8 Revise constraint\n9 Enable/disable constraint   10 Baseline replica test   11 Experiments   12 Constraint history   0 Back')
+            self.term.menu('LLNet | Digital Twin', '1 Networks   2 Synchronize   3 Topology   4 Snapshots\n5 Storage   6 Constraints   7 Create constraint   8 Revise constraint\n9 Enable/disable constraint   10 Baseline replica test   11 Experiments   12 Constraint history   0 Back')
             try:
                 c=self.term.input('Twin option',default='1')
                 if c=='0':return
@@ -84,7 +106,7 @@ class TwinConsole:
                         if self.term.confirm('Run isolated replica experiment (no primary changes)?'):
                             with self.term.console.status('Reconstructing and verifying replica...'):
                                 self.term.json(self.req('/experiments','POST',{'network_id':n,'snapshot_id':t['snapshot_id'],'confirm_isolated_lab':True,'probes':probes},timeout=450))
-                    else:self.term.json(self.req(base+'/experiments'))
+                    else:self.experiments(n)
                 else:self.term.log('ERROR','Unknown option')
             except (APIError,ValueError,KeyError,TypeError) as exc:self.term.log('ERROR',str(exc))
             except (KeyboardInterrupt,EOFError):return
