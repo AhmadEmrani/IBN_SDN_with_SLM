@@ -13,14 +13,37 @@ class TwinConsole:
     def choose(self,rows,label,display):
         if not rows:raise ValueError('No '+label+' available')
         self.term.table(label,['#','Entity'],[(i+1,display(r)) for i,r in enumerate(rows)])
-        i=int(self.term.input('Select '+label));
+        if getattr(self.term,'structured',False):
+            answer=self.term.select('Select '+label,[(str(i+1),str(display(r))) for i,r in enumerate(rows)])
+        else:answer=self.term.input('Select '+label)
+        i=int(answer)
         if not 1<=i<=len(rows):raise ValueError('Invalid selection')
         return rows[i-1]
+    def _structured(self):
+        return getattr(self.term,'structured',False) and not self.term.debug
+    def overview(self):
+        rows=self.req('/networks')
+        if not self._structured():self.term.json(rows);return
+        self.term.table('Registered networks', ['#','Network','Status','Age (s)','Telemetry','Version'], [
+            (i+1,r['network_id'],r['status'],round(r['age_seconds'],1) if r.get('age_seconds') is not None else '-',r.get('telemetry_status'),r.get('constraint_version'))
+            for i,r in enumerate(rows)])
+        self.term.log('INFO','Unavailable networks contain historical data, not live state.')
+    def snapshots(self,net):
+        rows=self.req('/networks/'+net+'/snapshots')
+        if not self._structured():self.term.json(rows);return
+        self.term.table('Snapshots — '+net,['#','Snapshot ID','Captured (UTC)','Last seen (UTC)','Pinned'],[
+            (i+1,r['id'],r['captured_at'],r['last_seen'],r['pinned']) for i,r in enumerate(rows)])
+        if rows and self.term.confirm('View full snapshot metadata JSON?'):self.term.json(rows)
+    def storage(self):
+        data=self.req('/storage')
+        if not self._structured():self.term.json(data);return
+        self.term.table('Storage — logical data',['Metric','Value'],[(k.replace('_',' '),v) for k,v in data.items()])
     def network(self):return self.choose(self.req('/networks'),'network',lambda n:f"{n['network_id']} ({n['status']})")['network_id']
     def topology(self,net):
         t=self.req('/networks/'+net+'/topology')
         names={r['dpid']:r['name'] for r in t['switches']}
         if t['status']!='synchronized':self.term.log('WARN','Historical snapshot — not live; '+t['status'])
+        if self._structured():self.term.topology_map(t)
         for kind,cols,fn in [('switches',['Name','DPID','ID'],lambda r:(r['name'],r['dpid'],r['id'])),('hosts',['Name','IP','MAC','ID'],lambda r:(r['name'],r['ip'],r['mac'],r['id'])),('ports',['DPID','Port','Up','ID'],lambda r:(r['dpid'],r['number'],r['up'],r['id'])),('links',['Endpoint A','Endpoint B','Mbps','Up','ID'],lambda r:(endpoint_label(r['a'],names),endpoint_label(r['b'],names),r['bandwidth_mbps'],r['up'],r['id']))]:
             self.term.table(kind,cols,[fn(r) for r in t[kind]])
         self.term.log('INFO',f"Snapshot {t['snapshot_id']} | {t['status']} | epoch {t['epoch']}")
@@ -82,13 +105,13 @@ class TwinConsole:
             try:
                 c=self.term.input('Twin option',default='1')
                 if c=='0':return
-                if c=='1':self.term.json(self.req('/networks'))
+                if c=='1':self.overview()
                 elif c=='2':self.term.json(self.req('/sync','POST',timeout=90))
-                elif c=='5':self.term.json(self.req('/storage'))
+                elif c=='5':self.storage()
                 elif c in ('3','4','6','7','8','9','10','11','12'):
                     n=self.network();base='/networks/'+n
                     if c=='3':self.topology(n)
-                    elif c=='4':self.term.json(self.req(base+'/snapshots'))
+                    elif c=='4':self.snapshots(n)
                     elif c=='6':self.constraints(n)
                     elif c=='7':
                         d=self.build(n);self.term.json(d)

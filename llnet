@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-exec docker compose exec policy-api python -m clients.cli.main "$@"
+exec docker compose exec -e TERM="${TERM:-xterm-256color}" -e COLORTERM="${COLORTERM:-}" policy-api python -m clients.cli.main "$@"

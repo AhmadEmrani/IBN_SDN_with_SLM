@@ -1,0 +1,32 @@
+Screen { background: #0b1220; color: #e2e8f0; }
+#shell { width: 100%; height: 100%; padding: 0 1; }
+#header { height: 3; background: #12233b; align-vertical: middle; padding: 0 1; }
+#brand { width: 9; color: #67e8f9; text-style: bold; }
+#workspace-title { width: 1fr; color: #f1f5f9; text-style: bold; }
+#environment { width: auto; color: #fbbf24; }
+#safety { height: auto; max-height: 2; padding: 0 1; background: #252319; color: #fde68a; }
+#workspace { height: 1fr; }
+#navigation { width: 30; height: 100%; background: #101c30; padding: 1; scrollbar-size: 1 1; }
+.section-label { color: #94a3b8; text-style: bold; height: 2; }
+.nav-button { width: 100%; height: 2; min-width: 1; margin: 0 0 1 0; padding: 0 1; border: none; background: #1b2b44; color: #cbd5e1; text-align: left; }
+.nav-button:hover, .nav-button:focus { background: #20496a; color: #e0f2fe; }
+.nav-button.selected { background: #155e75; color: #cffafe; text-style: bold; }
+.nav-button:disabled { background: #132238; color: #8092ab; }
+#main { width: 1fr; height: 100%; padding: 0 0 0 1; }
+#output-header { height: 3; align-vertical: middle; background: #14243a; padding: 0 1; }
+#activity-title { width: 1fr; color: #7dd3fc; text-style: bold; }
+#latest { width: 15; min-width: 1; height: 3; background: #203c58; color: #e0f2fe; border: none; }
+#output { height: 1fr; width: 100%; padding: 0 1; background: #0d182a; border: solid #283c57; scrollbar-size: 1 1; scrollbar-color: #3b82a0; }
+#output:focus { border: solid #38bdf8; }
+.output-block { height: auto; width: 100%; margin: 0 0 1 0; }
+#status { height: 1; background: #16253a; color: #a7bdd5; padding: 0 1; }
+#status.busy { color: #fde68a; }
+#status.ready { color: #86efac; }
+#prompt { height: auto; max-height: 3; background: #12233b; padding: 0 1; }
+#command-row { height: 3; background: #12233b; }
+#command { width: 1fr; background: #16253a; color: #f1f5f9; border: tall #36516f; }
+#command:focus { border: tall #22d3ee; }
+#submit { width: 12; min-width: 1; margin-left: 1; background: #075985; color: #e0f2fe; }
+#help { height: 1; color: #a5b4ca; background: #101c30; }
+
+#selector { width: 1fr; background: #16253a; color: #e2e8f0; }
