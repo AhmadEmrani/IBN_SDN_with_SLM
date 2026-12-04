@@ -9,7 +9,10 @@ from digital_twin.canonical import digest
 LOCK=threading.Lock();MAX=16*1024*1024
 class Handler(BaseHTTPRequestHandler):
     def send_json(self,code,body):
-        raw=json.dumps(body,allow_nan=False).encode();self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+        raw=json.dumps(body,allow_nan=False).encode()
+        if len(raw)>MAX:
+            code=422;raw=json.dumps({'status':'inconclusive','error':'runtime_evidence_budget_exceeded','safety_decision':'not_evaluated_stage7'}).encode()
+        self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
     def do_GET(self):
         if self.path=='/health':self.send_json(200,{'status':'busy' if LOCK.locked() else 'idle','isolated':os.getenv('LLNET_TWIN_RUNTIME')=='isolated'})
         else:self.send_json(404,{'error':'not_found'})

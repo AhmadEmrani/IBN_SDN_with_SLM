@@ -10,6 +10,8 @@ from digital_twin.store import status,get_topology,snapshot_body,prune
 from digital_twin.constraints import Definition,save,view,profile,catalog
 from digital_twin.experiment_contract import ExperimentRequest
 from digital_twin.graph import graph
+from digital_twin.validation.contracts import ValidationRequest
+from digital_twin.validation.engine import validate,view as validation_view
 
 
 def create_app(factory=None,source=None,runtime=None,auto_start=True):
@@ -19,7 +21,7 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
         if auto_start:svc.start()
         try:yield
         finally:svc.close()
-    app=FastAPI(title='LLNet Network Digital Twin',version='0.7.0',lifespan=lifespan)
+    app=FastAPI(title='LLNet Network Digital Twin',version='0.8.0',lifespan=lifespan)
     app.state.service=svc
     prefix='/api/v1'
     def guard(fn):
@@ -30,7 +32,7 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
     @app.get('/health')
     def health():
         with f() as db:db.execute(text('SELECT 1'))
-        return {'status':'ok','sync_error':svc.last_error,'safety_decision':'not_evaluated_stage7'}
+        return {'status':'ok','sync_error':svc.last_error,'safety_decision':'not_evaluated_stage7','validation_available':True,'deployment_authorized':False}
     @app.post(prefix+'/sync')
     def sync():return svc.sync()
     @app.get(prefix+'/networks')
@@ -68,7 +70,7 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
         with f() as db:return [{'bucket':r.bucket,'epoch':r.epoch,'port':r.port_key,'rx_bytes':r.rx_bytes,'tx_bytes':r.tx_bytes,'seconds':r.seconds,'samples':r.samples} for r in db.scalars(select(m.TelemetryAggregate).where(m.TelemetryAggregate.network_id==net).order_by(m.TelemetryAggregate.bucket.desc()).limit(limit))]
     @app.get(prefix+'/storage')
     def storage():
-        with f() as db:return {'snapshots':db.scalar(select(func.count()).select_from(m.Snapshot)),'components':db.scalar(select(func.count()).select_from(m.Component)),'component_payload_bytes':db.scalar(select(func.coalesce(func.sum(m.Component.size_bytes),0))),'telemetry_samples':db.scalar(select(func.count()).select_from(m.Telemetry)),'component_budget_bytes':int(os.getenv('TWIN_COMPONENT_BUDGET_BYTES','134217728')),'note':'logical payload, not PostgreSQL disk allocation'}
+        with f() as db:return {'snapshots':db.scalar(select(func.count()).select_from(m.Snapshot)),'components':db.scalar(select(func.count()).select_from(m.Component)),'validation_runs':db.scalar(select(func.count()).select_from(m.ValidationRun)),'component_payload_bytes':db.scalar(select(func.coalesce(func.sum(m.Component.size_bytes),0))),'telemetry_samples':db.scalar(select(func.count()).select_from(m.Telemetry)),'component_budget_bytes':int(os.getenv('TWIN_COMPONENT_BUDGET_BYTES','134217728')),'note':'logical payload, not PostgreSQL disk allocation'}
     @app.post(prefix+'/storage/prune')
     def clean():
         with svc.write_lock,f.begin() as db:return prune(db)
@@ -106,6 +108,19 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
     @app.get(prefix+'/networks/{net}/experiments')
     def experiments(net:str,limit:int=Query(20,ge=1,le=100)):
         with f() as db:return [experiment_view(row) for row in db.scalars(select(m.Experiment).where(m.Experiment.network_id==net).order_by(m.Experiment.created_at.desc()).limit(limit))]
+    @app.post(prefix+'/validations')
+    def run_validation(body:ValidationRequest):return guard(lambda:validate(svc,body))
+    @app.get(prefix+'/validations/{vid}')
+    def read_validation(vid:str):
+        with f() as db:
+            row=db.get(m.ValidationRun,vid)
+            if not row:raise HTTPException(404,'validation_not_found')
+            return validation_view(row)
+    @app.get(prefix+'/networks/{net}/validations')
+    def validations(net:str,limit:int=Query(20,ge=1,le=100)):
+        with f() as db:
+            if not db.get(m.Network,net):raise HTTPException(404,'network_not_found')
+            return [{'id':row.id,'status':row.status,'snapshot_id':row.snapshot_id,'created_at':row.created_at,'decision':(row.result or {}).get('decision','UNKNOWN'),'deployment_authorized':False} for row in db.scalars(select(m.ValidationRun).where(m.ValidationRun.network_id==net).order_by(m.ValidationRun.created_at.desc()).limit(limit))]
     return app
 
 # Uvicorn factory mode; no import-time DB connection for tests.

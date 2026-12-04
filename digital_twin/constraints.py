@@ -91,8 +91,8 @@ def targets(spec):
 
 
 def catalog():
-    return {'schema_version':'1.0','evaluation_available':False,'definition_schema':Definition.model_json_schema(),
-            'types':[{'type':k,'target_kinds':v,'evaluation_status':'stage8_pending'} for k,v in {
+    return {'schema_version':'1.0','evaluation_available':False,'validation_available':True,'evaluation_mode':'on_demand_validation_only','enforcement_available':False,'definition_schema':Definition.model_json_schema(),
+            'types':[{'type':k,'target_kinds':v,'evaluation_status':'bounded_validation_available'} for k,v in {
             'reachability':['host','host'],'minimum_throughput':['host','host'],'maximum_throughput':['host','host'],
             'resource_integrity':['switch'],'link_utilization':['link'],'required_path':['host','host','switch|link|port'],
             'forbidden_path':['host','host','switch|link|port'],'group_distribution':['switch','host','host','port[]']}.items()]}

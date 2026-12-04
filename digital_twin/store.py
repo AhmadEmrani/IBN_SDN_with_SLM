@@ -145,15 +145,18 @@ def prune(db,at=None):
     counts['telemetry']=db.execute(delete(m.Telemetry).where(m.Telemetry.observed_at<at-timedelta(hours=hours))).rowcount
     counts['aggregates']=db.execute(delete(m.TelemetryAggregate).where(m.TelemetryAggregate.bucket<at-timedelta(days=int(os.getenv('TWIN_AGGREGATE_RETENTION_DAYS','30'))))).rowcount
     counts['events']=db.execute(delete(m.SyncEvent).where(m.SyncEvent.at<at-timedelta(days=days))).rowcount
+    counts['validations']=db.execute(delete(m.ValidationRun).where(m.ValidationRun.status!='running',m.ValidationRun.created_at<at-timedelta(days=days))).rowcount
     counts['experiments']=db.execute(delete(m.Experiment).where(m.Experiment.pinned.is_(False),m.Experiment.status!='running',m.Experiment.created_at<at-timedelta(days=days))).rowcount
     for n in db.scalars(select(m.Network)):
         for model,col,cap in ((m.Telemetry,m.Telemetry.observed_at,int(os.getenv('TWIN_MAX_TELEMETRY_SAMPLES','1440'))),(m.SyncEvent,m.SyncEvent.at,2000)):
             ids=list(db.scalars(select(model.id).where(model.network_id==n.id).order_by(col.desc(),model.id.desc()).offset(cap)))
             if ids:db.execute(delete(model).where(model.id.in_(ids)))
+        vids=list(db.scalars(select(m.ValidationRun.id).where(m.ValidationRun.network_id==n.id,m.ValidationRun.status!='running').order_by(m.ValidationRun.created_at.desc(),m.ValidationRun.id.desc()).offset(100)))
+        if vids:counts['validations']+=db.execute(delete(m.ValidationRun).where(m.ValidationRun.id.in_(vids))).rowcount
         expids=list(db.scalars(select(m.Experiment.id).where(m.Experiment.network_id==n.id,m.Experiment.pinned.is_(False),m.Experiment.status!='running').order_by(m.Experiment.created_at.desc()).offset(100)))
         if expids:db.execute(delete(m.Experiment).where(m.Experiment.id.in_(expids)))
     db.flush()
-    candidates=select(m.Snapshot).where(m.Snapshot.pinned.is_(False),m.Snapshot.id.not_in(select(m.Network.head_id).where(m.Network.head_id.is_not(None))),m.Snapshot.id.not_in(select(m.Experiment.snapshot_id)))
+    candidates=select(m.Snapshot).where(m.Snapshot.pinned.is_(False),m.Snapshot.id.not_in(select(m.Network.head_id).where(m.Network.head_id.is_not(None))),m.Snapshot.id.not_in(select(m.Experiment.snapshot_id)),m.Snapshot.id.not_in(select(m.ValidationRun.snapshot_id)))
     ids=set(db.scalars(candidates.with_only_columns(m.Snapshot.id).where(m.Snapshot.last_seen<at-timedelta(days=days))))
     for n in db.scalars(select(m.Network)):
         ids.update(db.scalars(candidates.with_only_columns(m.Snapshot.id).where(m.Snapshot.network_id==n.id).order_by(m.Snapshot.last_seen.desc()).offset(int(os.getenv('TWIN_MAX_SNAPSHOTS','500')))))
