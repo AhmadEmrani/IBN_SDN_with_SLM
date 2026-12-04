@@ -3,6 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/service
 WORKDIR /service
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir --timeout 120 --retries 8 -r requirements.txt
+COPY clients/cli/requirements-tui.txt ./requirements-tui.txt
+RUN pip install --no-cache-dir --timeout 120 --retries 8 -r requirements-tui.txt
 COPY backend/app/__init__.py backend/app/config.py backend/app/paths.py ./app/
 COPY backend/app/policy ./app/policy
 COPY clients ./clients

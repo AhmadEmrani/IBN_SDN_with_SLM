@@ -68,6 +68,7 @@ services:
     networks:
       sdn-net:
         ipv4_address: 172.20.0.20
+      twin-observe: {}
 
   policy-api:
     build: *policy-build
@@ -85,7 +86,7 @@ services:
         condition: service_healthy
       ryu-controller:
         condition: service_started
-    networks: [sdn-net]
+    networks: [sdn-net, twin-client]
 
   airflow-db:
     image: postgres:16-alpine
@@ -254,6 +255,63 @@ services:
     restart: unless-stopped
     networks: [sdn-net]
 
+  twin-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: twin
+      POSTGRES_USER: twin
+      POSTGRES_PASSWORD: ${TWIN_DB_PASSWORD:?Set TWIN_DB_PASSWORD in .env}
+    volumes:
+      - twin_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twin -d twin"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [twin-data]
+
+  digital-twin:
+    build:
+      context: .
+      dockerfile: infra/docker/digital-twin/Dockerfile
+    environment:
+      TWIN_DB_PASSWORD: ${TWIN_DB_PASSWORD:?Set TWIN_DB_PASSWORD in .env}
+      TWIN_PRIMARY_URL: http://mininet-net:8077
+      TWIN_RUNTIME_URL: http://twin-mininet:8078
+      TWIN_POLL_SECONDS: ${TWIN_POLL_SECONDS:-15}
+      TWIN_MAX_AGE: ${TWIN_MAX_AGE:-60}
+      TWIN_TELEMETRY_INTERVAL: ${TWIN_TELEMETRY_INTERVAL:-60}
+      TWIN_SNAPSHOT_RETENTION_DAYS: ${TWIN_SNAPSHOT_RETENTION_DAYS:-7}
+      TWIN_TELEMETRY_RETENTION_HOURS: ${TWIN_TELEMETRY_RETENTION_HOURS:-24}
+      TWIN_AGGREGATE_RETENTION_DAYS: ${TWIN_AGGREGATE_RETENTION_DAYS:-30}
+      TWIN_MAX_SNAPSHOTS: ${TWIN_MAX_SNAPSHOTS:-500}
+      TWIN_COMPONENT_BUDGET_BYTES: ${TWIN_COMPONENT_BUDGET_BYTES:-134217728}
+      TWIN_MAX_TELEMETRY_SAMPLES: ${TWIN_MAX_TELEMETRY_SAMPLES:-1440}
+    ports:
+      - '127.0.0.1:8070:8070'
+    depends_on:
+      twin-postgres:
+        condition: service_healthy
+    networks: [twin-data, twin-observe, twin-client, twin-runtime]
+
+  twin-ryu-controller:
+    build:
+      context: .
+      dockerfile: infra/docker/twin-ryu/Dockerfile
+    networks: [twin-runtime]
+
+  twin-mininet:
+    build:
+      context: .
+      dockerfile: infra/docker/twin-runtime/Dockerfile
+    privileged: true
+    environment:
+      LLNET_TWIN_RUNTIME: isolated
+    volumes:
+      - /lib/modules:/lib/modules:ro
+    depends_on: [twin-ryu-controller]
+    networks: [twin-runtime]
+
 volumes:
   postgres_data:
   airflow_db_data:
@@ -261,6 +319,7 @@ volumes:
   airflow_auth:
   llnet_bge_models:
   llnet_retrieval_index:
+  twin_postgres_data:
 
 networks:
   sdn-net:
@@ -268,3 +327,12 @@ networks:
     ipam:
       config:
         - subnet: 172.20.0.0/16
+
+  twin-data:
+    internal: true
+  twin-observe:
+    internal: true
+  twin-client:
+    driver: bridge
+  twin-runtime:
+    internal: true
