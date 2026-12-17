@@ -55,8 +55,8 @@ class LLNetApp(App):
             with Horizontal(id='header'):
                 yield Static('LLNet', id='brand')
                 yield Static('Intent-based networking', id='workspace-title')
-                yield Static('STAGE 7  ·  LAB', id='environment')
-            yield Static('Isolated experiments only · No Twin deployment authorization', id='safety')
+                yield Static('STAGE 8  ·  MANDATORY', id='environment')
+            yield Static('Mandatory Twin validation · PASS is not execution authorization', id='safety')
             with Horizontal(id='workspace'):
                 with VerticalScroll(id='navigation'):
                     yield Static('WORKSPACE', classes='section-label')

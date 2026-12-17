@@ -74,7 +74,8 @@ services:
     build: *policy-build
     container_name: llnet-policy-api
     environment:
-      LLNET_SAFETY_MODE: ${LLNET_SAFETY_MODE:-lab}
+      LLNET_SAFETY_MODE: required
+      TWIN_GATE_TOKEN: ${TWIN_GATE_TOKEN:?Set TWIN_GATE_TOKEN in .env}
       LLNET_INTENT_API_URL: http://intent-orchestrator:8094
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-llnet}
       RYU_URL: http://ryu-controller:8080
@@ -175,7 +176,7 @@ services:
   policy-dispatcher:
     build: *policy-build
     environment:
-      LLNET_SAFETY_MODE: ${LLNET_SAFETY_MODE:-lab}
+      LLNET_SAFETY_MODE: required
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-llnet}
       AIRFLOW_API_URL: http://airflow-api-server:8080
       AIRFLOW_USERNAME: llnet
@@ -191,7 +192,8 @@ services:
   policy-reconciler:
     build: *policy-build
     environment:
-      LLNET_SAFETY_MODE: ${LLNET_SAFETY_MODE:-lab}
+      LLNET_SAFETY_MODE: required
+      TWIN_GATE_TOKEN: ${TWIN_GATE_TOKEN:?Set TWIN_GATE_TOKEN in .env}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-llnet}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-llnet}
       RYU_URL: http://ryu-controller:8080
       LLNET_AUTO_HEAL: ${LLNET_AUTO_HEAL:-false}
@@ -201,7 +203,7 @@ services:
         condition: service_healthy
       ryu-controller:
         condition: service_started
-    networks: [sdn-net]
+    networks: [sdn-net, twin-client]
 
   intent-retriever:
     build:
@@ -276,6 +278,7 @@ services:
       dockerfile: infra/docker/digital-twin/Dockerfile
     environment:
       TWIN_DB_PASSWORD: ${TWIN_DB_PASSWORD:?Set TWIN_DB_PASSWORD in .env}
+      TWIN_GATE_TOKEN: ${TWIN_GATE_TOKEN:?Set TWIN_GATE_TOKEN in .env}
       TWIN_PRIMARY_URL: http://mininet-net:8077
       TWIN_RUNTIME_URL: http://twin-mininet:8078
       TWIN_POLL_SECONDS: ${TWIN_POLL_SECONDS:-15}

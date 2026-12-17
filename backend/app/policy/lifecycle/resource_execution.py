@@ -184,8 +184,11 @@ class DiamondExecution:
             if repair or not preflight_complete:
                 return DeploymentResult('unresolved', 'RESOURCE_REPAIR_UNCERTAIN', detail, False, True)
             try:
-                remove(new)
-                add(old)
+                if hasattr(self.adapter,"rollback_validated"):
+                    self.adapter.rollback_validated()
+                else:
+                    remove(new)
+                    add(old)
                 self.wait(lambda r: r.absent(new) and r.complete(old), **args)
                 return DeploymentResult('failed', 'RESOURCE_COMPENSATED', detail, True, True)
             except Exception as cleanup:

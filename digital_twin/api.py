@@ -1,7 +1,8 @@
 """Independent read/management API. Stage 7 does not authorize primary execution."""
 from contextlib import asynccontextmanager
 import os
-from fastapi import FastAPI,HTTPException,Query,Header
+import hmac
+from fastapi import FastAPI,HTTPException,Query,Header,Depends
 from sqlalchemy import select,func,text
 from digital_twin import models as m
 from digital_twin.database import make_factory
@@ -12,6 +13,22 @@ from digital_twin.experiment_contract import ExperimentRequest
 from digital_twin.graph import graph
 from digital_twin.validation.contracts import ValidationRequest
 from digital_twin.validation.engine import validate,view as validation_view
+from digital_twin.validation.automatic import AutomaticRequest,derive
+from digital_twin.validation.guard import ExecutionFence
+from digital_twin.experiment_contract import Strict,Change
+
+class FenceRequest(Strict):
+    token:str
+class AcquireRequest(Strict):
+    report_id:str
+    request_hash:str
+class StepRequest(FenceRequest):
+    change:Change
+
+def internal(x_twin_gate_token:str|None=Header(None,alias="X-Twin-Gate-Token")):
+    expected=os.getenv("TWIN_GATE_TOKEN", "")
+    if not expected or not x_twin_gate_token or not hmac.compare_digest(expected,x_twin_gate_token):
+        raise HTTPException(403,"forbidden")
 
 
 def create_app(factory=None,source=None,runtime=None,auto_start=True):
@@ -23,6 +40,8 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
         finally:svc.close()
     app=FastAPI(title='LLNet Network Digital Twin',version='0.8.0',lifespan=lifespan)
     app.state.service=svc
+    fence=ExecutionFence(svc)
+    app.state.fence=fence
     prefix='/api/v1'
     def guard(fn):
         try:return fn()
@@ -32,7 +51,7 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
     @app.get('/health')
     def health():
         with f() as db:db.execute(text('SELECT 1'))
-        return {'status':'ok','sync_error':svc.last_error,'safety_decision':'not_evaluated_stage7','validation_available':True,'deployment_authorized':False}
+        return {'status':'ok','sync_error':svc.last_error,'safety_decision':'per_operation_only','validation_available':True,'execution_gate_available':bool(os.getenv('TWIN_GATE_TOKEN')),'deployment_authorized':False}
     @app.post(prefix+'/sync')
     def sync():return svc.sync()
     @app.get(prefix+'/networks')
@@ -84,7 +103,9 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
         with f() as db:return guard(lambda:profile(db,net))
     @app.post(prefix+'/constraints',status_code=201)
     def create_constraint(body:Definition):
-        with svc.write_lock,f.begin() as db:return guard(lambda:save(db,body))
+        with svc.write_lock,f.begin() as db:
+            guard(fence.assert_mutable)
+            return guard(lambda:save(db,body))
     @app.get(prefix+'/constraints/{cid}')
     def read_constraint(cid:str):
         with f() as db:
@@ -96,7 +117,9 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
         with f() as db:return [{'id':r.id,'revision':r.revision,'definition':r.definition,'definition_hash':r.definition_hash,'created_at':r.created_at} for r in db.scalars(select(m.ConstraintRevision).where(m.ConstraintRevision.constraint_id==cid).order_by(m.ConstraintRevision.revision))]
     @app.put(prefix+'/constraints/{cid}')
     def revise_constraint(cid:str,body:Definition,if_match:int=Header(alias='If-Match')):
-        with svc.write_lock,f.begin() as db:return guard(lambda:save(db,body,cid=cid,expected_revision=if_match))
+        with svc.write_lock,f.begin() as db:
+            guard(fence.assert_mutable)
+            return guard(lambda:save(db,body,cid=cid,expected_revision=if_match))
     @app.post(prefix+'/experiments')
     def experiment(body:ExperimentRequest):return guard(lambda:svc.experiment(body))
     @app.get(prefix+'/experiments/{eid}')
@@ -121,6 +144,23 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
         with f() as db:
             if not db.get(m.Network,net):raise HTTPException(404,'network_not_found')
             return [{'id':row.id,'status':row.status,'snapshot_id':row.snapshot_id,'created_at':row.created_at,'decision':(row.result or {}).get('decision','UNKNOWN'),'deployment_authorized':False} for row in db.scalars(select(m.ValidationRun).where(m.ValidationRun.network_id==net).order_by(m.ValidationRun.created_at.desc()).limit(limit))]
+    @app.post(prefix+'/internal/validations',dependencies=[Depends(internal)],include_in_schema=False)
+    def automatic(body:AutomaticRequest):
+        def run():
+            with f() as db:
+                snap=snapshot_body(db,body.snapshot_id)
+            return validate(svc,derive(body,snap),purpose=body.purpose)
+        return guard(run)
+    @app.post(prefix+'/internal/fence/acquire',dependencies=[Depends(internal)],include_in_schema=False)
+    def acquire(body:AcquireRequest):return guard(lambda:fence.acquire(body.report_id,body.request_hash))
+    @app.post(prefix+'/internal/fence/step',dependencies=[Depends(internal)],include_in_schema=False)
+    def step(body:StepRequest):return guard(lambda:fence.step(body.token,body.change.model_dump(mode='json')))
+    @app.post(prefix+'/internal/fence/rollback',dependencies=[Depends(internal)],include_in_schema=False)
+    def rollback(body:FenceRequest):return guard(lambda:fence.rollback(body.token))
+    @app.post(prefix+'/internal/fence/finish',dependencies=[Depends(internal)],include_in_schema=False)
+    def finish(body:FenceRequest):return guard(lambda:fence.finish(body.token))
+    @app.post(prefix+'/internal/fence/release',dependencies=[Depends(internal)],include_in_schema=False)
+    def release(body:FenceRequest):return guard(lambda:fence.release(body.token))
     return app
 
 # Uvicorn factory mode; no import-time DB connection for tests.

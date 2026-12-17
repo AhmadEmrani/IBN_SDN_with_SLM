@@ -11,7 +11,8 @@ from app.policy.domain.policy_contract import parse_policy
 from app.policy.lifecycle.submission_service import SubmissionError, stage_create_in_transaction
 from app.policy.persistence.models import PolicyOperation, OperationEvent
 from app.policy.persistence.models.workflow import IntentWorkflow, IntentCandidate, IntentApproval, IntentEvent
-from app.policy.safety.gate import workflow_gate, mode
+from app.policy.safety.gate import candidate_validation, mode
+from app.policy.safety.transport import SafetyRefused
 from app.policy.workflows.converter import convert
 
 
@@ -69,8 +70,9 @@ def _view(db, row):
             'revision_id': op.requested_revision_id if op else None,
             'airflow_run_id': op.airflow_run_id if op else None,
             'created_at': row.created_at, 'updated_at': row.updated_at,
-            'generation_retry_at': row.generation_until if row.status == 'generating' else None,
-            'safety_mode': mode(), 'digital_twin': 'not_implemented'}
+            'generation_retry_at': row.generation_until if row.status in ('generating','validating') else None,
+            'validation': (candidate.preview.get('validation') if candidate else None),
+            'safety_mode': mode(), 'digital_twin': 'mandatory'}
 
 
 def get(intent_id, requester, *, session_factory=None):
@@ -151,19 +153,20 @@ def _preview_request(text, network_id):
 
 
 def prepare(intent_id, requester, *, session_factory=None, preview_fn=None):
-    factory = session_factory or SessionLocal
-    token = str(uuid4())
+    factory=session_factory or SessionLocal
+    token=str(uuid4());resume=False
     with factory.begin() as db:
-        row = _row(db, intent_id, requester, lock=True)
-        if row.status == 'generating' and row.generation_until and _utc(row.generation_until) > _now():
-            return _view(db, row)
-        if row.status not in ('received', 'generating'):
-            return _view(db, row)
-        row.status = 'generating'
-        row.generation_token = token
-        row.generation_until = _now() + timedelta(minutes=10)
-        text, network = row.original_text, row.network_id
-        _event(db, row, 'INFO', 'intent.generation_started', service='intent-orchestrator')
+        row=_row(db,intent_id,requester,lock=True)
+        if row.status in ('generating','validating') and row.generation_until and _utc(row.generation_until)>_now():
+            return _view(db,row)
+        if row.status not in ('received','generating','validating'):return _view(db,row)
+        resume=row.status=='validating'
+        row.status='validating' if resume else 'generating'
+        row.generation_token=token
+        row.generation_until=_now()+timedelta(minutes=20)
+        text,network=row.original_text,row.network_id
+        _event(db,row,'INFO','safety.preview_resumed' if resume else 'intent.generation_started',service='digital-twin' if resume else 'intent-orchestrator')
+    if resume:return _validate_candidate(factory,intent_id,requester,token)
     response, definition, error = None, None, None
     try:
         response = (preview_fn or _preview_request)(text, network)
@@ -204,13 +207,44 @@ def prepare(intent_id, requester, *, session_factory=None, preview_fn=None):
                                        candidate_hash=digest, preview=response['preview']))
                 db.flush()
                 _event(db, row, 'OK', 'intent.candidate_validated', candidate_hash=digest)
-                gate = workflow_gate(row.execution_mode)
-                _event(db, row, 'WARN' if gate.allowed else 'ERROR', 'safety.decision', code_result=gate.code, allowed=gate.allowed)
-                if gate.allowed:
-                    row.status = 'awaiting_approval'
-                else:
-                    row.status, row.error_code = 'blocked', gate.code
-        return _view(db, row)
+                row.status='validating'
+                row.generation_token=token
+                row.generation_until=_now()+timedelta(minutes=20)
+                _event(db,row,'INFO','safety.preview_started',candidate_hash=digest)
+        if row.status!='validating':return _view(db,row)
+    return _validate_candidate(factory,intent_id,requester,token)
+
+
+def _validate_candidate(factory,intent_id,requester,token):
+    with factory() as db:
+        row=_row(db,intent_id,requester);candidate=_candidate(db,row)
+        if row.status!='validating' or row.generation_token!=token:return _view(db,row)
+        definition,digest=candidate.definition,candidate.candidate_hash
+    report=None;error=None
+    try:
+        if sha256_json(definition)!=digest:raise SafetyRefused('CANDIDATE_HASH_MISMATCH')
+        report=candidate_validation(definition,intent_id,digest)
+        if report['decision']!='PASS':error='TWIN_VALIDATION_'+report['decision']
+        elif report.get('candidate_hash')!=digest or report.get('definition_hash')!=digest:error='CANDIDATE_VALIDATION_BINDING_MISMATCH'
+    except SafetyRefused as exc:error=exc.code
+    except Exception:error='TWIN_VALIDATION_ERROR'
+    with factory.begin() as db:
+        row=_row(db,intent_id,requester,lock=True);candidate=_candidate(db,row)
+        if row.status!='validating' or row.generation_token!=token:return _view(db,row)
+        row.generation_token=row.generation_until=None
+        if candidate.candidate_hash!=digest or sha256_json(candidate.definition)!=digest:error='CANDIDATE_HASH_MISMATCH'
+        candidate.preview={**candidate.preview,'validation':report or {'decision':'UNKNOWN','reason':error,'purpose':'preview','deployment_authorized':False}}
+        _event(db,row,'ERROR' if error else 'OK','safety.preview_result',decision=(report or {}).get('decision','UNKNOWN'),validation_id=(report or {}).get('validation_id'),error_code=error)
+        if error:
+            row.status,row.error_code='blocked',error
+        elif row.execution_mode=='human_approval':row.status='awaiting_approval'
+        elif row.execution_mode=='full_automation':
+            db.add(IntentApproval(id=str(uuid4()),candidate_id=candidate.id,candidate_hash=digest,operator_id='system:automation',decision='approved'))
+            db.flush()
+            _event(db,row,'OK','intent.automatically_authorized',candidate_hash=digest)
+            _submit_candidate(db,row,candidate)
+        else:row.status,row.error_code='blocked','INVALID_EXECUTION_MODE'
+        return _view(db,row)
 
 
 def decide(intent_id, requester, digest, approve, *, session_factory=None):
@@ -221,6 +255,7 @@ def decide(intent_id, requester, digest, approve, *, session_factory=None):
         candidate = _candidate(db, row)
         if candidate is None or candidate.candidate_hash != digest or sha256_json(candidate.definition) != digest:
             raise WorkflowError('CANDIDATE_HASH_MISMATCH')
+        if row.execution_mode!='human_approval':raise WorkflowError('WORKFLOW_NOT_HUMAN_APPROVAL')
         prior = db.scalar(select(IntentApproval).where(IntentApproval.candidate_id == candidate.id))
         if prior:
             if prior.decision != decision or prior.candidate_hash != digest:
@@ -235,24 +270,27 @@ def decide(intent_id, requester, digest, approve, *, session_factory=None):
         if not approve:
             row.status = 'cancelled'
             return _view(db, row)
-        gate = workflow_gate(row.execution_mode)
-        _event(db, row, 'WARN' if gate.allowed else 'ERROR', 'safety.decision', code_result=gate.code, allowed=gate.allowed)
-        if not gate.allowed:
-            row.status, row.error_code = 'blocked', gate.code
-            return _view(db, row)
-        try:
-            # SAVEPOINT: preserve the approval + rejection evidence, but never leave
-            # partial policy/operation/reservation/outbox rows on conflict.
-            with db.begin_nested():
-                accepted = stage_create_in_transaction(db, parse_policy(candidate.definition),
-                    requester='workflow:' + row.id, key=row.id)
-        except SubmissionError as exc:
-            row.status, row.error_code = 'blocked', 'POLICY_SUBMISSION_REJECTED'
-            _event(db, row, 'ERROR', 'policy.submission_rejected', reason=str(exc)[:500], http_status=exc.http_status)
-        except IntegrityError:
-            row.status, row.error_code = 'blocked', 'POLICY_RESERVATION_CONFLICT'
-            _event(db, row, 'ERROR', 'policy.submission_rejected', reason='database constraint or reservation conflict')
-        else:
-            row.policy_id, row.operation_id, row.status = accepted.policy_id, accepted.operation_id, 'submitted'
-            _event(db, row, 'OK', 'policy.submitted', policy_id=row.policy_id, operation_id=row.operation_id)
-        return _view(db, row)
+        validation=candidate.preview.get('validation') or {}
+        if validation.get('decision')!='PASS' or validation.get('purpose')!='preview' or validation.get('candidate_hash')!=digest or validation.get('definition_hash')!=digest:
+            row.status,row.error_code='blocked','CANDIDATE_VALIDATION_MISSING'
+            return _view(db,row)
+        _submit_candidate(db,row,candidate)
+        return _view(db,row)
+
+
+def _submit_candidate(db,row,candidate):
+    try:
+        # SAVEPOINT: preserve the approval + rejection evidence, but never leave
+        # partial policy/operation/reservation/outbox rows on conflict.
+        with db.begin_nested():
+            accepted = stage_create_in_transaction(db, parse_policy(candidate.definition),
+                requester='workflow:' + row.id, key=row.id)
+    except SubmissionError as exc:
+        row.status, row.error_code = 'blocked', 'POLICY_SUBMISSION_REJECTED'
+        _event(db, row, 'ERROR', 'policy.submission_rejected', reason=str(exc)[:500], http_status=exc.http_status)
+    except IntegrityError:
+        row.status, row.error_code = 'blocked', 'POLICY_RESERVATION_CONFLICT'
+        _event(db, row, 'ERROR', 'policy.submission_rejected', reason='database constraint or reservation conflict')
+    else:
+        row.policy_id, row.operation_id, row.status = accepted.policy_id, accepted.operation_id, 'submitted'
+        _event(db, row, 'OK', 'policy.submitted', policy_id=row.policy_id, operation_id=row.operation_id)

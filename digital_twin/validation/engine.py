@@ -13,7 +13,7 @@ from digital_twin.validation.evaluators import Planner,Evidence,safe,unknown,pas
 
 MAX_REPORT_BYTES=8*1024*1024
 MAX_ACTIVE_CONSTRAINTS=128
-VALIDATOR_VERSION='8ad.1'
+VALIDATOR_VERSION='8ad.2'
 
 def view(row):
     return {'id':row.id,'network_id':row.network_id,'snapshot_id':row.snapshot_id,'status':row.status,
@@ -58,14 +58,14 @@ def runtime_integrity(exp,body,base,final,req,context,workloads):
     return passed('exact_replica_state_and_changes_verified',verified_steps=r['verified_steps'],replica_namespace=ns)
 
 
-def validate(svc,req):
+def validate(svc,req,*,purpose=None):
     # The same reentrant lock excludes manual experiments throughout validation.
     if not svc.experiment_lock.acquire(blocking=False):raise RuntimeError('experiment_busy')
-    try:return _validate(svc,req)
+    try:return _validate(svc,req,purpose=purpose)
     finally:svc.experiment_lock.release()
 
 
-def _validate(svc,req):
+def _validate(svc,req,*,purpose=None):
     rid=str(uuid4());data=req.model_dump(mode='json')
     # A fresh double-read is required before planning, not merely a timestamp.
     sync=svc.sync(wait=True)
@@ -76,14 +76,14 @@ def _validate(svc,req):
         context={'schema_version':'1.0','validator_version':VALIDATOR_VERSION,'request_hash':digest(data),
                  'snapshot_hash':snap.state_hash,'network_epoch':snap.epoch,'snapshot_captured_at':snap.captured_at.isoformat(),'snapshot_last_seen':snap.last_seen.isoformat(),'constraint_profile_version':prof['version'],
                  'constraint_profile_hash':prof['hash'],'active_constraint_count':len(prof['constraints']),'constraints':prof['constraints'][:MAX_ACTIVE_CONSTRAINTS],'binding':data['binding'],
-                 'policy_expectation_hash':digest(data['expected']),'binding_source':'caller_supplied_unverified_by_policy_backend'}
+                 'policy_expectation_hash':digest(data['expected']),'binding_source':'trusted_policy_backend' if purpose else 'caller_supplied_unverified_by_policy_backend','purpose':purpose or 'experiment'}
         fresh=sync.get('status')=='synchronized' and sync.get('snapshot_id')==snap.id and n.head_id==snap.id and status(n)['status']=='synchronized' and n.epoch==snap.epoch
         db.add(m.ValidationRun(id=rid,network_id=n.id,snapshot_id=snap.id,created_at=now(),status='running',request=data,context=context,result=None,completed_at=None))
     checks=missing_checks(req,prof,'validation_not_executed');system=unknown('snapshot_not_current');evidence=None;experiment_id=None
     try:
         if fresh and len(prof['constraints'])>MAX_ACTIVE_CONSTRAINTS:
             system=unknown('active_constraint_budget_exceeded',active_count=len(prof['constraints']),limit=MAX_ACTIVE_CONSTRAINTS)
-        elif fresh and req.binding.operation_type not in ('create','update','enable'):
+        elif fresh and req.binding.operation_type not in ('create','update','enable') and not (purpose and req.binding.operation_type in ('delete','disable','repair','reconcile')):
             system=unknown('transition_validation_deferred_to_execution_gate')
         elif fresh:
             try:base=normalize(body)
@@ -93,7 +93,11 @@ def _validate(svc,req):
                 except (ValueError,KeyError,TypeError) as exc:system=failed('strict_change_plan_rejected',error=str(exc)[:240])
                 else:
                     planner=Planner(base,final,body['inventory'],top,req)
-                    policy=planner.policy();planned=[policy]+[planner.constraint(r) for r in prof['constraints']]
+                    if req.binding.operation_type in ('delete','disable'):
+                        from digital_twin.validation.transition import removal
+                        policy=removal(planner)
+                    else:policy=planner.policy()
+                    planned=[policy]+[planner.constraint(r) for r in prof['constraints']]
                     workloads=list(planner.budget.workloads.values())
                     context={**context,'baseline_config_hash':digest(base),'hypothetical_config_hash':digest(final),
                              'normalized_plan_hash':digest(normalized),'workload_profile_hash':digest([w.model_dump(mode='json') for w in workloads]),

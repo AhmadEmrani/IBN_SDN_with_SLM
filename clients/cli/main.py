@@ -7,6 +7,7 @@ from uuid import uuid4
 from clients.cli.api_client import API, APIError
 from clients.cli.console import Terminal
 from clients.cli.twin import TwinConsole
+from clients.cli.validation import render
 
 TERMINAL = {'succeeded', 'failed', 'rejected', 'unresolved', 'blocked', 'cancelled', 'needs_clarification', 'unsupported'}
 
@@ -22,6 +23,9 @@ class ConsoleApp:
                 continue
             self.seen.add(event['id'])
             details = event['details']
+            if event['code']=='safety.validation_result':
+                render(self.term,details)
+                continue
             if self.term.debug:
                 msg = json.dumps(details, ensure_ascii=False, default=str)
             else:
@@ -44,7 +48,7 @@ class ConsoleApp:
         # observed concurrently through the existing REST API. No fake stage timers.
         self.term.log('WAIT', 'BGE routing, few-shot retrieval and Phi generation in progress...')
         pool = ThreadPoolExecutor(max_workers=1)
-        future = pool.submit(self.api.workflow, intent_id, '/prepare', 'POST', None, 330)
+        future = pool.submit(self.api.workflow, intent_id, '/prepare', 'POST', None, 1000)
         try:
             with self.term.console.status('Waiting for real Intent API response...', spinner='dots'):
                 while not future.done():
@@ -59,7 +63,7 @@ class ConsoleApp:
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
 
-    def track(self, intent_id, timeout=600):
+    def track(self, intent_id, timeout=1800):
         end = time.monotonic() + timeout
         last = None
         while time.monotonic() < end:
@@ -79,9 +83,9 @@ class ConsoleApp:
 
     def review(self, row):
         intent_id = row['intent_id']
-        if row['status'] in ('received', 'generating'):
+        if row['status'] in ('received', 'generating', 'validating'):
             row = self.prepare(intent_id)
-            if row['status'] == 'generating':
+            if row['status'] in ('generating','validating'):
                 self.term.log('WARN', f"Generation already in progress; retry after {row.get('generation_retry_at')}")
                 return
         if row.get('candidate_id'):
@@ -92,10 +96,15 @@ class ConsoleApp:
                             ('Hash', c['candidate_hash'])])
             # Full normalized definition is exactly what the operator approves.
             self.term.json(definition)
+            validation=c['preview'].get('validation') or {}
+            if validation:render(self.term,validation)
             if self.term.debug:
                 self.term.json(c['preview'])
             if row['status'] == 'awaiting_approval':
-                self.term.log('WARN', 'Lab-only execution; no Digital Twin safety validation available.')
+                if validation.get('decision')!='PASS':
+                    self.term.log('ERROR','Approval unavailable: validation is not PASS.')
+                    return
+                self.term.log('INFO', 'Candidate PASS; exact reserved revision will be revalidated before writes.')
                 action = self.term.input('Approve / reject / leave pending [a/r/l]', default='l').lower()
                 if action in ('a', 'r'):
                     row = self.api.workflow(intent_id, '/approve' if action == 'a' else '/reject', 'POST',
@@ -156,13 +165,21 @@ class ConsoleApp:
 
     def track_operation(self, opid=None):
         opid = opid or self.term.input('Operation ID')
-        end = time.monotonic() + 600
+        end = time.monotonic() + 1800
         last = None
         while time.monotonic() < end:
             op = self.api.request('/api/v1/operations/' + opid)
             if op['status'] != last:
                 last = op['status']
                 self.term.log('INFO', f"{opid}: {last}")
+            for event in self.api.request('/api/v1/operations/' + opid + '/events'):
+                if event['id'] in self.seen:
+                    continue
+                self.seen.add(event['id'])
+                if event['event_type']=='safety.validation_result':
+                    render(self.term,event['details'])
+                elif event['event_type'].startswith('safety.'):
+                    self.term.log('INFO',event['event_type']+': '+str(event['details']))
             if last in TERMINAL:
                 self.term.json(op)
                 return

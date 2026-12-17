@@ -57,6 +57,15 @@ def apply_change(*, old_flows: list[dict], new_flows: list[dict],
 
     changed = False
     try:
+        # The guarded runner uses the exact old-first transition validated by
+        # the replica; the unguarded pure engine is retained for isolated tests.
+        guarded=hasattr(adapter,'rollback_validated')
+        if guarded:
+            for flow in old_flows:
+                changed=True
+                adapter.delete_flow(flow)
+            if not _verify_all(old_flows,should_exist=False,adapter=adapter,sleep=sleep):
+                raise RuntimeError('Old flows not verified absent')
         # New first minimizes a gap in a default-allow network. OF1.3 multi-
         # switch atomicity is NOT asserted; the transition may temporarily overblock.
         for flow in new_flows:
@@ -66,9 +75,10 @@ def apply_change(*, old_flows: list[dict], new_flows: list[dict],
             on_verifying()
         if not _verify_all(new_flows, should_exist=True, adapter=adapter, sleep=sleep):
             raise RuntimeError('New flows not verified after installation')
-        for flow in old_flows:
-            changed = True
-            adapter.delete_flow(flow)
+        if not guarded:
+            for flow in old_flows:
+                changed = True
+                adapter.delete_flow(flow)
         if not _verify_all(old_flows, should_exist=False, adapter=adapter, sleep=sleep):
             raise RuntimeError('Old flows not absent after removal')
         # Strict delete must not remove new-cookie flows (including identical match).
@@ -81,11 +91,14 @@ def apply_change(*, old_flows: list[dict], new_flows: list[dict],
             return DeploymentResult('failed', 'DEPLOY_FAILED', cause, False)
         # Best effort, but success of REST delete isn't proof of rollback.
         try:
-            for flow in new_flows:
-                adapter.delete_flow(flow)
-            for flow in old_flows:
-                if is_active_before:
-                    adapter.add_flow(flow)
+            if hasattr(adapter,"rollback_validated"):
+                adapter.rollback_validated()
+            else:
+                for flow in new_flows:
+                    adapter.delete_flow(flow)
+                for flow in old_flows:
+                    if is_active_before:
+                        adapter.add_flow(flow)
             new_absent = _verify_all(new_flows, should_exist=False, adapter=adapter, sleep=sleep)
             old_restored = (not is_active_before or
                             _verify_all(old_flows, should_exist=True, adapter=adapter, sleep=sleep))

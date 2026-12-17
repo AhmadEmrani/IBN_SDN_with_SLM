@@ -40,4 +40,4 @@ class Terminal:
 
     def banner(self):
         self.console.print(Panel('LLNet | Intent-Based Networking\nSLM · SDN · Digital Twin-ready', border_style='cyan'))
-        self.log('WARN', 'Isolated lab: Twin is available for separate experiments only. Mandatory safety validation and full automation are not enabled (Stage 8).')
+        self.log('WARN', 'Isolated lab: mandatory Twin validation. Approval does not override the execution gate.')

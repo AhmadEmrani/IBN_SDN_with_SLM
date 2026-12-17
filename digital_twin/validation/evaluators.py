@@ -256,6 +256,9 @@ class Planner:
             if isinstance(exp,Rate):
                 # Bind the measured cap to one exact meter from the proposed changes.
                 meters=[c.spec['meter_id'] for c in self.req.changes if c.operation=='add' and c.resource=='meter' and c.dpid==exp.dpid and 'KBPS'in c.spec['flags'] and len(c.spec['bands'])==1 and c.spec['bands'][0]['rate']==exp.rate_kbps]
+                if self.req.binding.operation_type in ('repair','reconcile') and not meters:
+                    meters=list({a['meter_id'] for c in self.req.changes if c.operation=='add' and c.resource=='flow' and c.dpid==exp.dpid for a in c.spec.get('actions',[]) if a['type']=='METER'})
+                    meters=[mid for mid in meters if any(m['meter_id']==mid and 'KBPS' in m['flags'] and len(m['bands'])==1 and m['bands'][0]['rate']==exp.rate_kbps for m in self.after.state['meterconfig'][str(exp.dpid)])]
                 if len(meters)!=1:raise ValueError('expected_rate_meter_not_identified')
                 mid=meters[0];key=self.budget.add(exp.workload);controls=self.budget.many(exp.controls)
                 if any(traffic_overlap(traffic_for_stream(s),traffic_for_stream(c)) for s in exp.workload.streams for w in exp.controls for c in w.streams):raise ValueError('control_overlaps_target')
@@ -284,12 +287,14 @@ class Planner:
                             if any(marker in r['path'] or r['status']!='delivered' for r in traces):return failed('control_intersects_meter_or_is_dropped')
                     value=e.rates(key);control_values=[e.rates(k) for k in controls];drops=e.counters(key,'meter').get(f'{exp.dpid}:{mid}',{}).get('drops')
                     if not number(drops):return unknown('meter_drop_evidence_missing',receiver_mbps=value)
+                    senders=[x['result'].get('sender_mbps') for x in e.get(key)['streams']]
+                    if not all(number(x) for x in senders) or sum(senders)<=upper:return unknown('insufficient_offered_sender_evidence',sender_mbps=senders)
                     return outcome('PASS' if cap*.65<=value<=upper and drops>0 else 'FAIL','bounded_meter_behavior',receiver_mbps=value,cap_mbps=cap,tolerance_fraction=RATE_TOLERANCE,drops=drops,controls=control_values)
                 def baseline(f,e):return passed('baseline_measured',receiver_mbps=e.rates(key),controls=[e.rates(k) for k in controls])
                 def compare(b,a):
                     if a['status']!='PASS' or b['status']!='PASS':return a if a['status']=='FAIL' else unknown('rate_evidence_incomplete')
                     old,new=b['evidence'],a['evidence'];base=old['receiver_mbps']
-                    if base<=upper:return unknown('baseline_does_not_exercise_cap',baseline_mbps=base,upper_mbps=upper)
+                    if base<=upper and self.req.binding.operation_type in ('create','enable'):return unknown('baseline_does_not_exercise_cap',baseline_mbps=base,upper_mbps=upper)
                     if any(x<=0 for x in old['controls']):return unknown('unrelated_baseline_not_reachable')
                     if any(abs(y-x)>CONTROL_TOLERANCE*x for x,y in zip(old['controls'],new['controls'])):return failed('unrelated_throughput_changed',before=old['controls'],after=new['controls'])
                     return a
@@ -305,7 +310,7 @@ class Planner:
                     gid=result['evidence']['group_id'];traces=f.analyze(target)
                     if any(r['status']=='unknown' for r in traces):return unknown('group_policy_match_path_indeterminate')
                     if any(r['status']!='delivered' or (exp.dpid,gid) not in r['groups'] for r in traces):return failed('group_not_used_for_entire_declared_match')
-                    if not any(c.resource=='group' and c.operation=='add' and c.dpid==exp.dpid and c.spec.get('group_id')==result['evidence']['group_id'] for c in self.req.changes):return unknown('measured_group_not_in_proposed_plan')
+                    if not any(c.operation=='add' and c.dpid==exp.dpid and ((c.resource=='group' and c.spec.get('group_id')==gid) or (self.req.binding.operation_type in ('repair','reconcile') and c.resource=='flow' and {'type':'GROUP','group_id':gid} in c.spec.get('actions',[]))) for c in self.req.changes):return unknown('measured_group_not_in_proposed_plan')
                     result['evidence'].update(receiver_mbps=e.rates(key),controls=[e.rates(k) for k in controls]);return result
                 def baseline(f,e):return passed('baseline_measured',receiver_mbps=e.rates(key),controls=[e.rates(k) for k in controls])
                 def compare(b,a):

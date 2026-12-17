@@ -1,6 +1,7 @@
 """Interactive typed constraint designer backed by the Twin API, never local YAML."""
 import os
 from clients.cli.api_client import API,APIError
+from clients.cli.validation import render,from_report
 
 def endpoint_label(endpoint, names):
     if endpoint['kind']=='host':return endpoint['host']
@@ -98,17 +99,26 @@ class TwinConsole:
             if not 1<=index<=len(rows):raise ValueError('Invalid selection')
             self.term.json(rows[index-1])
 
+    def validations(self,net):
+        rows=self.req('/networks/'+net+'/validations')
+        if not rows:self.term.log('INFO','No validation reports');return
+        self.term.table('Validation history',['#','ID','Status','Decision','Created'],[(i+1,r['id'],r['status'],r['decision'],r['created_at']) for i,r in enumerate(rows)])
+        if self.term.confirm('Open validation report?'):
+            row=self.choose(rows,'validation',lambda r:f"{r['decision']} {r['id']}")
+            report=self.req('/validations/'+row['id']);render(self.term,from_report(report))
+            if self.term.debug or self.term.confirm('View full evidence JSON?'):self.term.json(report)
+
     def run(self):
-        self.term.log('INFO','Digital Twin Stage 7 — inventory, constraints, isolated experiments; no deployment authorization')
+        self.term.log('INFO','Digital Twin — isolated experiments, validation history and mandatory backend safety')
         while True:
-            self.term.menu('LLNet | Digital Twin', '1 Networks   2 Synchronize   3 Topology   4 Snapshots\n5 Storage   6 Constraints   7 Create constraint   8 Revise constraint\n9 Enable/disable constraint   10 Baseline replica test   11 Experiments   12 Constraint history   0 Back')
+            self.term.menu('LLNet | Digital Twin', '1 Networks   2 Synchronize   3 Topology   4 Snapshots\n5 Storage   6 Constraints   7 Create constraint   8 Revise constraint\n9 Enable/disable constraint   10 Baseline replica test   11 Experiments   12 Constraint history   13 Validations   0 Back')
             try:
                 c=self.term.input('Twin option',default='1')
                 if c=='0':return
                 if c=='1':self.overview()
                 elif c=='2':self.term.json(self.req('/sync','POST',timeout=90))
                 elif c=='5':self.storage()
-                elif c in ('3','4','6','7','8','9','10','11','12'):
+                elif c in ('3','4','6','7','8','9','10','11','12','13'):
                     n=self.network();base='/networks/'+n
                     if c=='3':self.topology(n)
                     elif c=='4':self.snapshots(n)
@@ -129,6 +139,7 @@ class TwinConsole:
                         if self.term.confirm('Run isolated replica experiment (no primary changes)?'):
                             with self.term.console.status('Reconstructing and verifying replica...'):
                                 self.term.json(self.req('/experiments','POST',{'network_id':n,'snapshot_id':t['snapshot_id'],'confirm_isolated_lab':True,'probes':probes},timeout=450))
+                    elif c=='13':self.validations(n)
                     else:self.experiments(n)
                 else:self.term.log('ERROR','Unknown option')
             except (APIError,ValueError,KeyError,TypeError) as exc:self.term.log('ERROR',str(exc))

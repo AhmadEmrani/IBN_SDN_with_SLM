@@ -30,7 +30,7 @@ def step(method, operation_id, suffix, *, timeout=15):
     dag_id='llnet_policy_operation',
     description='LLNet policy operation: preflight, execute, verify',
     start_date=pendulum.datetime(2026, 1, 1, tz='UTC'),
-    schedule=None, catchup=False, max_active_runs=4,
+    schedule=None, catchup=False, max_active_runs=1,
     tags=['llnet', 'sdn', 'stage3'],
 )
 def policy_workflow():
@@ -45,11 +45,11 @@ def policy_workflow():
         step('GET', op_id, 'preflight')
         return op_id
 
-    @task(retries=0, execution_timeout=pendulum.duration(seconds=330))
+    @task(retries=0, execution_timeout=pendulum.duration(seconds=1500))
     def execute(op_id):
         # The single backend execution method handles network side effects.
         # No Airflow automatic retries here: ambiguous outcomes await recovery.
-        return step('POST', op_id, 'execute', timeout=300)
+        return step('POST', op_id, 'execute', timeout=1440)
 
     @task(retries=2, retry_delay=pendulum.duration(seconds=5))
     def verify(result):

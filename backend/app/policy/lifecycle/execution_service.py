@@ -57,7 +57,7 @@ def _claim(factory, operation_id):
             raise OperationBusy(f'Unexpected operation state {op.status}')
         op.status = 'running'
         op.runner_token = token
-        op.lease_until = _now() + timedelta(minutes=5)
+        op.lease_until = _now() + timedelta(minutes=20)
         op.attempt_count = (op.attempt_count or 0) + 1
         op.started_at = op.started_at or _now()
         _event(db, op, 'operation.started', 'runner')
@@ -188,28 +188,25 @@ def _finalize(factory, operation_id, token, result: DeploymentResult):
 
 def run_operation(operation_id: str, *, session_factory=None, adapter=None, sleep=None):
     factory = session_factory or SessionLocal
-    token, status = _claim(factory, operation_id)
-    if token is None:
-        return status
+    from app.policy.safety.gate import execution_lock
+    from app.policy.safety.transport import SafetyRefused
+    from app.policy.safety.runner import guarded_execute
     try:
-        from app.policy.safety.gate import execution_gate
-        gate = execution_gate(factory, operation_id)
-        if not gate.allowed:
-            return _finalize(factory, operation_id, token,
-                DeploymentResult('failed', gate.code, 'Mandatory safety gate refused network execution', False, False))
-        plan = _plan(factory, operation_id, token)
-        verify = lambda: _set_verifying(factory, operation_id, token)
-        if plan['resource_plan'] is not None:
-            outcome = execute_resource(factory, operation_id, token, plan['resource_plan'],
-                                       adapter=adapter, sleep=sleep, on_verifying=verify)
-        else:
-            kw = {}
-            if adapter is not None:
-                kw['adapter'] = adapter
-            if sleep is not None:
-                kw['sleep'] = sleep
-            outcome = apply_change(old_flows=plan['old'], new_flows=plan['new'],
-                                   is_active_before=plan['active_before'], on_verifying=verify, **kw)
-    except Exception as exc:
-        outcome = DeploymentResult('unresolved', 'WORKER_EXCEPTION', str(exc)[:1000])
-    return _finalize(factory, operation_id, token, outcome)
+        with execution_lock(factory):
+            token, status = _claim(factory, operation_id)
+            if token is None:
+                return status
+            def audit(code,detail):
+                with factory.begin() as db:
+                    op=db.get(PolicyOperation,operation_id)
+                    if not op or op.runner_token!=token:raise OperationBusy('Worker ownership lost')
+                    _event(db,op,code,'safety',detail)
+            try:
+                plan=_plan(factory,operation_id,token)
+                verify=lambda: _set_verifying(factory,operation_id,token)
+                outcome=guarded_execute(factory,operation_id,token,plan,adapter=adapter,sleep=sleep,verify=verify,audit=audit)
+            except Exception as exc:
+                outcome=DeploymentResult('unresolved','WORKER_EXCEPTION',str(exc)[:1000])
+            return _finalize(factory,operation_id,token,outcome)
+    except SafetyRefused as exc:
+        raise OperationBusy(exc.code) from None
