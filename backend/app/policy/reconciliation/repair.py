@@ -234,16 +234,25 @@ def apply(finding_id: str, *, session_factory=None, adapter=ryu, sleep=time.slee
           requester_id: str = 'system:reconciler',
           idempotency_key: str | None = None) -> RepairResult:
     """Safe one-flow repair; manual by default, or one idempotent auto trigger."""
-    from app.policy.safety.gate import mode
-    if mode() != 'lab':
-        raise RepairRefused('DIGITAL_TWIN_REQUIRED: legacy direct repair disabled')
+    from app.policy.safety.gate import execution_lock
+    from app.policy.safety.transport import SafetyRefused
     factory = session_factory or SessionLocal
+    try:
+        with execution_lock(factory):
+            return _apply_locked(finding_id, factory, adapter, sleep, requester_id, idempotency_key)
+    except SafetyRefused as exc:
+        raise RepairRefused(exc.code) from None
+
+
+def _apply_locked(finding_id, factory, adapter, sleep, requester_id, idempotency_key):
+    from app.policy.safety.runner import guarded_legacy_repair
     operation_id = _stage(factory, finding_id, requester_id=requester_id,
                           idempotency_key=idempotency_key)
     token, _ = _claim(factory, operation_id)
     if token is None:
         raise RepairRefused('Could not claim new repair operation')
     changed = False
+    guarded = None
     try:
         flow, known = _load_plan(factory, operation_id, finding_id, token)
         state = _network_check(adapter, flow, known)
@@ -251,9 +260,10 @@ def apply(finding_id: str, *, session_factory=None, adapter=ryu, sleep=time.slee
             return _finish(factory, operation_id=operation_id, finding_id=finding_id,
                            token=token, status='succeeded', code=None,
                            detail='already_present_no_write', changed=False)
-        # From this point any exception could be AFTER an OpenFlow side effect.
-        changed = True
-        adapter.add_flow(flow)
+        guarded = guarded_legacy_repair(factory, operation_id, token, flow, adapter,
+                                       lambda: _set_verifying(factory, operation_id, token))
+        guarded.add_flow(flow)
+        changed = guarded.attempted
         _set_verifying(factory, operation_id, token)
         for attempt in range(6):
             try:
@@ -267,12 +277,17 @@ def apply(finding_id: str, *, session_factory=None, adapter=ryu, sleep=time.slee
                 sleep(0.25)
         else:
             raise RepairRefused('OpenFlow ADD was not positively verified')
+        guarded.finish()
         return _finish(factory, operation_id=operation_id, finding_id=finding_id,
                        token=token, status='succeeded', code=None,
                        detail='flow_restored_and_verified', changed=True)
     except Exception as exc:
+        changed = changed or bool(guarded and guarded.attempted)
         status = 'unresolved' if changed else 'failed'
         return _finish(factory, operation_id=operation_id, finding_id=finding_id,
                        token=token, status=status,
                        code='REPAIR_AMBIGUOUS' if changed else 'REPAIR_PREFLIGHT_REFUSED',
                        detail=f'{type(exc).__name__}: {exc}'[:1000], changed=changed)
+    finally:
+        if guarded:
+            guarded.release()

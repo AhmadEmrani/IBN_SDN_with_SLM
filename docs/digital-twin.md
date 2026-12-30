@@ -101,16 +101,15 @@ accuracy and complete invariant evaluation are not Stage 7 acceptance claims.
 
 Use `./llnet --tui` for the fullscreen console or `./llnet --tui --twin`
 for the Twin menu directly. The original CLI remains available with `./llnet`
-and `./llnet --twin`. The fullscreen view uses Python curses and the existing
-Rich dependency; it does not add a package, service or database migration.
-Use an interactive terminal (recommended 100 columns by 24 rows or larger).
-Up/Down and Page Up/Page Down scroll the output; F2 follows the latest output;
-Enter submits the bottom input; Esc backs out at an input prompt; Ctrl+Q exits
-at a prompt. While requests are in progress the output can still be scrolled,
-but input and exit are disabled; exiting the UI is not a server-side cancellation.
-The local output buffer retains 20,000 lines; durable experiment records remain
-available through the API. Experiment lists show a summary, with an explicit
-choice to view the full record. Non-live topology views are marked historical.
+and `./llnet --twin`. The fullscreen view uses Textual 1.0.0 and Rich, installed only in the Policy
+API image. Use an interactive terminal. The fixed navigation and input panels
+are independent of the scrollable output. Mouse wheel and Page Up/Page Down
+scroll the output; F2 follows the latest output, F3 focuses results, F4 focuses
+input, Enter submits, Esc backs out at an input prompt and Ctrl+Q exits at a
+prompt. The original CLI remains available for scripts. While a request is
+running the input is disabled; scrolling does not cancel server operations.
+Experiment lists show a summary, with an explicit choice to view the full
+record. Non-live topology views are marked historical.
 
 The inventory session file is protected by a stable advisory lock and published
 with atomic replacement. A valid older session is recovered only when the
@@ -126,3 +125,8 @@ Run the Twin unit suite and the CLI suite (`python -m unittest discover -s
 clients/cli/tests -v` from the policy image). Final live acceptance also requires
 an inventory recovery test, a TUI run against the actual API, and the previous
 intent workflow regression. No experiment becomes a safety authorization.
+
+
+Stage 8A-D adds a separate on-demand validation-report API. Existing standalone
+experiments remain measurement-only and still return the legacy
+`not_evaluated_stage7` safety marker. See [policy validation](policy-validation.md).

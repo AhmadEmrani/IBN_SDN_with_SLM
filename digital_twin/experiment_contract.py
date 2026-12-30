@@ -1,8 +1,7 @@
 """External lab change plans, separate from intent/policy compiler contracts."""
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
-
-class Strict(BaseModel):model_config=ConfigDict(extra='forbid',strict=True)
+from pydantic import Field, model_validator
+from digital_twin.validation.workload import Workload, Strict
 class Change(Strict):
     operation:Literal['add','delete']
     resource:Literal['flow','meter','group']
@@ -22,3 +21,10 @@ class ExperimentRequest(Strict):
     probes:list[Probe]=Field(default_factory=list,max_length=8)
     confirm_isolated_lab:Literal[True]
     pin:bool=False
+    workloads:list[Workload]=Field(default_factory=list,max_length=12)
+    @model_validator(mode='after')
+    def workload_budget(self):
+        if len({w.key for w in self.workloads})!=len(self.workloads) or sum(w.cost for w in self.workloads)>110:
+            raise ValueError('workload_budget_exceeded')
+        if self.workloads and self.probes:raise ValueError('mixed_probe_modes_not_supported')
+        return self

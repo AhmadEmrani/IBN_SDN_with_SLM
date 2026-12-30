@@ -12,10 +12,11 @@ from digital_twin.replay import normalize,plan_result
 class Service:
     def __init__(self,factory,source=None,runtime=None):
         self.factory=factory;self.source=source or Source();self.runtime=runtime or self.call_runtime
-        self.write_lock=threading.RLock();self.sync_lock=threading.Lock();self.experiment_lock=threading.Lock();self.stop=threading.Event();self.thread=None
+        self.write_lock=threading.RLock();self.sync_lock=threading.Lock();self.experiment_lock=threading.RLock();self.stop=threading.Event();self.thread=None
         self.last_error=None
-    def sync(self):
-        if not self.sync_lock.acquire(blocking=False):return {'status':'busy'}
+    def sync(self,wait=False):
+        acquired=self.sync_lock.acquire(timeout=35) if wait else self.sync_lock.acquire(blocking=False)
+        if not acquired:return {'status':'busy'}
         try:
             body,telemetry,error,start,end=self.source.collect()
             with self.write_lock,self.factory.begin() as db:
@@ -36,6 +37,7 @@ class Service:
     def start(self):
         with self.write_lock,self.factory.begin() as db:
             db.execute(update(m.Experiment).where(m.Experiment.status=='running').values(status='interrupted',result={'status':'interrupted','safety_decision':'not_evaluated_stage7'}))
+            db.execute(update(m.ValidationRun).where(m.ValidationRun.status=='running').values(status='interrupted',completed_at=now(),result={'decision':'UNKNOWN','system_check':{'status':'UNKNOWN','reason':'interrupted'},'deployment_authorized':False,'valid_until':None}))
         if os.getenv('TWIN_AUTO_SYNC','true').lower()=='true':
             self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
     def close(self):
@@ -64,7 +66,7 @@ class Service:
                 if any(not l['reconstruction_supported'] for l in body['inventory']['links']):raise ValueError('unsupported_link_tc_profile')
                 plan_result(normalize(body),body['inventory'],[c.model_dump(mode='json') for c in request.changes])
                 hosts={h['name'] for h in body['inventory']['hosts']}
-                if any(p.source not in hosts or p.destination not in hosts or p.source==p.destination for p in request.probes):raise ValueError('invalid_probe_pair')
+                if any(p.source not in hosts or p.destination not in hosts or p.source==p.destination for p in [*request.probes,*(s for w in request.workloads for s in w.streams)]):raise ValueError('invalid_probe_pair')
                 data=request.model_dump(mode='json')
                 db.add(m.Experiment(id=eid,network_id=n.id,snapshot_id=snap.id,created_at=now(),status='running',request=data,result=None,pinned=request.pin))
             try:result=self.runtime({'snapshot':body,'snapshot_hash':h,'request':data})

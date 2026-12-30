@@ -154,3 +154,16 @@ class TelemetryAggregate(Base):
     tx_bytes:Mapped[str]=mapped_column(String(32))
     seconds:Mapped[float]
     samples:Mapped[int]=mapped_column(Integer)
+
+class ValidationRun(Base):
+    """Immutable lab validation report; no authorization token is issued."""
+    __tablename__='validation_runs'
+    id:Mapped[str]=mapped_column(String(36),primary_key=True)
+    network_id:Mapped[str]=mapped_column(ForeignKey('networks.id'),index=True)
+    snapshot_id:Mapped[str]=mapped_column(ForeignKey('snapshots.id'),index=True)
+    created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),index=True)
+    completed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True))
+    status:Mapped[str]=mapped_column(String(32))
+    request:Mapped[dict]=mapped_column(J)
+    context:Mapped[dict]=mapped_column(J)
+    result:Mapped[dict|None]=mapped_column(J)

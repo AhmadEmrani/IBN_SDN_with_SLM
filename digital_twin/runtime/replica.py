@@ -14,6 +14,7 @@ from digital_twin.topology import Topology
 from digital_twin.replay import normalize,plan_result,flow_text,meter_text,group_text
 from digital_twin.lab.inventory import observe,cmd,in_node
 from digital_twin.lab.probe import probe
+from digital_twin.validation.measurements import measure_workload
 from digital_twin.lab.quiet_start import start_disconnected,connect_switches,quiesce_switch_ports,set_port_state
 from digital_twin.experiment_contract import ExperimentRequest
 
@@ -162,6 +163,7 @@ def execute(body,request):
                 except Exception as exc:out.append({'probe':p.model_dump(mode='json'),'error':type(exc).__name__+': '+str(exc)[:200]})
             return out
         before=probes()
+        measurements_before=[measure_workload(ph,w,RYU,observed) for w in req.workloads]
         # If a learning controller modified the replay during probes, do not silently continue.
         wait_state(observed,base)
         applied=[];verified_steps=0
@@ -172,10 +174,12 @@ def execute(body,request):
             wait_state(observed,expected_step);verified_steps+=1
         wait_state(observed,final)
         after=probes() if changes else before
+        measurements_after=[measure_workload(ph,w,RYU,observed) for w in req.workloads] if changes else measurements_before
         wait_state(observed,final)
         return {'status':'completed' if not any('error' in r for r in before+after) else 'inconclusive',
                 'structural_fidelity':True,'configuration_fidelity':True,'baseline_hash':digest(base),'hypothetical_hash':digest(final),
                 'change_count':len(changes),'verified_steps':verified_steps,'before':before,'after':after,'replica_namespace':observed['namespace'],
+                'measurements_before':measurements_before,'measurements_after':measurements_after,
                 'scope':'observed_configuration_and_bounded_probes_only','safety_decision':'not_evaluated_stage7'}
     finally:
         net.stop()
