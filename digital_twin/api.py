@@ -15,6 +15,7 @@ from digital_twin.validation.contracts import ValidationRequest
 from digital_twin.validation.engine import validate,view as validation_view
 from digital_twin.validation.automatic import AutomaticRequest,derive
 from digital_twin.validation.guard import ExecutionFence
+from digital_twin.validation.screening import dependency_index
 from digital_twin.experiment_contract import Strict,Change
 
 class FenceRequest(Strict):
@@ -52,6 +53,9 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
     def health():
         with f() as db:db.execute(text('SELECT 1'))
         return {'status':'ok','sync_error':svc.last_error,'safety_decision':'per_operation_only','validation_available':True,'execution_gate_available':bool(os.getenv('TWIN_GATE_TOKEN')),'deployment_authorized':False}
+    @app.get(prefix+'/validation-settings')
+    def validation_settings():
+        return dict(settings=svc.settings.public(),events=svc.monitor.stats(),graph=svc.graph.stats())
     @app.post(prefix+'/sync')
     def sync():return svc.sync()
     @app.get(prefix+'/networks')
@@ -105,7 +109,9 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
     def create_constraint(body:Definition):
         with svc.write_lock,f.begin() as db:
             guard(fence.assert_mutable)
-            return guard(lambda:save(db,body))
+            result=guard(lambda:save(db,body))
+        svc.monitor.signal('constraint_events')
+        return result
     @app.get(prefix+'/constraints/{cid}')
     def read_constraint(cid:str):
         with f() as db:
@@ -119,7 +125,9 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
     def revise_constraint(cid:str,body:Definition,if_match:int=Header(alias='If-Match')):
         with svc.write_lock,f.begin() as db:
             guard(fence.assert_mutable)
-            return guard(lambda:save(db,body,cid=cid,expected_revision=if_match))
+            result=guard(lambda:save(db,body,cid=cid,expected_revision=if_match))
+        svc.monitor.signal('constraint_events')
+        return result
     @app.post(prefix+'/experiments')
     def experiment(body:ExperimentRequest):return guard(lambda:svc.experiment(body))
     @app.get(prefix+'/experiments/{eid}')
@@ -139,6 +147,12 @@ def create_app(factory=None,source=None,runtime=None,auto_start=True):
             row=db.get(m.ValidationRun,vid)
             if not row:raise HTTPException(404,'validation_not_found')
             return validation_view(row)
+    @app.get(prefix+'/validations/{vid}/dependencies')
+    def validation_dependencies(vid:str):
+        with f() as db:
+            row=db.get(m.ValidationRun,vid)
+            if not row:raise HTTPException(404,'validation_not_found')
+            return dependency_index(row.result or {})
     @app.get(prefix+'/networks/{net}/validations')
     def validations(net:str,limit:int=Query(20,ge=1,le=100)):
         with f() as db:

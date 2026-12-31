@@ -282,6 +282,13 @@ services:
       TWIN_PRIMARY_URL: http://mininet-net:8077
       TWIN_RUNTIME_URL: http://twin-mininet:8078
       TWIN_POLL_SECONDS: ${TWIN_POLL_SECONDS:-15}
+      TWIN_SELECTIVE_VALIDATION: "${TWIN_SELECTIVE_VALIDATION:-true}"
+      TWIN_CONFLICT_SCREEN: "${TWIN_CONFLICT_SCREEN:-true}"
+      TWIN_INCREMENTAL_GRAPH: "${TWIN_INCREMENTAL_GRAPH:-true}"
+      TWIN_DEFER_PREVIEW: "${TWIN_DEFER_PREVIEW:-true}"
+      TWIN_REUSE_EVIDENCE: "${TWIN_REUSE_EVIDENCE:-true}"
+      TWIN_EVENT_SYNC: "${TWIN_EVENT_SYNC:-true}"
+      TWIN_EVIDENCE_SECONDS: "${TWIN_EVIDENCE_SECONDS:-600}"
       TWIN_MAX_AGE: ${TWIN_MAX_AGE:-60}
       TWIN_TELEMETRY_INTERVAL: ${TWIN_TELEMETRY_INTERVAL:-60}
       TWIN_SNAPSHOT_RETENTION_DAYS: ${TWIN_SNAPSHOT_RETENTION_DAYS:-7}
@@ -307,6 +314,8 @@ services:
     build:
       context: .
       dockerfile: infra/docker/twin-runtime/Dockerfile
+      additional_contexts:
+        mininet-base: service:mininet-net
     privileged: true
     environment:
       LLNET_TWIN_RUNTIME: isolated

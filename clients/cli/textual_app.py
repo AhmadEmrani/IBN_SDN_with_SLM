@@ -33,6 +33,7 @@ class LLNetApp(App):
         Binding('ctrl+q', 'safe_quit', 'Quit', priority=True),
         Binding('ctrl+c', 'safe_quit', 'Quit', priority=True),
     ]
+    NAV_COUNT = 15
     MAX_BLOCKS = 300
 
     def __init__(self, run, debug=False):
@@ -55,12 +56,12 @@ class LLNetApp(App):
             with Horizontal(id='header'):
                 yield Static('LLNet', id='brand')
                 yield Static('Intent-based networking', id='workspace-title')
-                yield Static('STAGE 8  ·  MANDATORY', id='environment')
-            yield Static('Mandatory Twin validation · PASS is not execution authorization', id='safety')
+                yield Static('TWIN  ·  MANDATORY', id='environment')
+            yield Static('Review may defer measurements · Execution requires mandatory checks to pass', id='safety')
             with Horizontal(id='workspace'):
                 with VerticalScroll(id='navigation'):
                     yield Static('WORKSPACE', classes='section-label')
-                    for i in (*range(1, 14), 0):
+                    for i in (*range(1, self.NAV_COUNT), 0):
                         yield Button(str(i), id=f'nav-{i}', classes='nav-button', disabled=True)
                 with Vertical(id='main'):
                     with Horizontal(id='output-header'):
@@ -76,7 +77,7 @@ class LLNetApp(App):
             yield Static('PgUp/PgDn scroll · F2 latest · F3 output · F4 input · Esc back · Ctrl+Q quit', id='help')
 
     def on_mount(self):
-        for i in range(14):
+        for i in range(self.NAV_COUNT):
             self.query_one(f'#nav-{i}', Button).display = False
         self.query_one('#selector', Select).display = False
         self.set_interval(0.04, self.drain)
@@ -106,7 +107,7 @@ class LLNetApp(App):
         title, items = value
         self.items = dict(items)
         self.query_one('#workspace-title', Static).update(Text(title))
-        for i in range(14):
+        for i in range(self.NAV_COUNT):
             b = self.query_one(f'#nav-{i}', Button)
             b.display = str(i) in self.items
             if b.display:
@@ -146,7 +147,7 @@ class LLNetApp(App):
         selector.display = has_options
         selector.disabled = not has_options
         self.query_one('#submit', Button).disabled = request is None
-        for i in range(14):
+        for i in range(self.NAV_COUNT):
             self.query_one(f'#nav-{i}', Button).disabled = not (
                 request and request.is_menu and str(i) in self.items)
 
@@ -220,7 +221,7 @@ class LLNetApp(App):
             return
         if request.is_menu and isinstance(value, str):
             self.selected = value.strip() or request.default
-            for i in range(14):
+            for i in range(self.NAV_COUNT):
                 self.query_one(f'#nav-{i}', Button).set_class(str(i) == self.selected, 'selected')
         self.query_one('#command', Input).value = ''
         self.query_one('#prompt', Static).update('Waiting for workflow…')

@@ -1,5 +1,7 @@
 # Bounded Digital Twin policy validation (Stage 8A-D)
 
+> This page describes the original validation API. For current approval, evidence reuse and execution behavior, see [Intent validation](intent-validation.md).
+
 ## Boundary
 
 This increment adds **evaluation, not execution authority**. No Policy API,

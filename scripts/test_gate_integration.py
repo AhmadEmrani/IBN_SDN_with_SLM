@@ -15,9 +15,8 @@ from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 from app.infrastructure.database.session import Base
 from app.capabilities.lab_topology import DPIDS, BRIDGES, HOSTS, PORTS, LINKS, baseline, BASE_PREFIX
-from app.policy.persistence.models import PolicyRecord, PolicyOperation, FlowDeployment, ScopeReservation, OperationEvent, ResourceDeployment, IntentCandidate
+from app.policy.persistence.models import PolicyRecord, PolicyOperation, FlowDeployment, ScopeReservation, OperationEvent
 from app.policy.domain.policy_contract import parse_policy, compile_definition
-from app.policy.domain.fingerprint import sha256_json
 from app.policy.lifecycle.submission_service import submit
 from app.policy.lifecycle.execution_service import run_operation, OperationBusy
 from app.policy.safety.gate import execution_lock
@@ -150,7 +149,21 @@ class GateIntegration(unittest.TestCase):
         self.constraint();op=self.submit(p=policy());self.run_op(op.operation_id,'failed');self.assertFalse(self.primary.calls)
     def test_twin_unavailable_even_with_lab_env(self):
         self.source.error=True;op=self.submit(p=policy());self.run_op(op.operation_id,'failed');self.assertFalse(self.primary.calls)
+    def test_deferred_preview_then_execution(self):
+        r=self.prepare()
+        self.assertEqual(r['status'],'awaiting_approval',r)
+        self.assertEqual(r['validation']['decision'],'READY_FOR_REVIEW')
+        self.assertFalse(self.primary.calls)
+        self.assertFalse(self.replica.calls)
+        r=service.decide(r['intent_id'],'operator',r['candidate_hash'],True,session_factory=self.factory)
+        self.run_op(r['operation_id'])
+        self.assertEqual(len(self.replica.calls),1)
+        self.assertEqual(self.primary.calls,self.replica.calls[0]['request']['changes'])
+
     def test_human_approval_then_fresh_execution_report(self):
+        from dataclasses import replace
+        svc=self.twin.app.state.service
+        svc.settings=replace(svc.settings,defer_preview=False)
         r=self.prepare();self.assertEqual(r['status'],'awaiting_approval',r);self.assertFalse(self.primary.calls)
         r=service.decide(r['intent_id'],'operator',r['candidate_hash'],True,session_factory=self.factory);self.run_op(r['operation_id']);self.assertEqual(len(self.replica.calls),2)
         self.assertNotEqual(self.replica.calls[0]['request']['changes'],self.replica.calls[1]['request']['changes'])

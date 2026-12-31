@@ -3,9 +3,9 @@
 ## Boundary and design
 
 The existing compiler, policy lifecycle, PostgreSQL outbox and Airflow runner
-remain authoritative. A preview is an isolated experiment using placeholder
-identifiers. The intent workflow first obtains a server-derived preview report;
-only a mandatory PASS can reach human review or automatic approval. Human
+remain authoritative. A preview uses placeholder identifiers and may defer
+measurements to the reserved plan. The workflow accepts PASS or a verified
+READY_FOR_REVIEW preview with only measurements pending. Human
 approval is bound to the candidate hash; automation records a durable
 `system:automation` approval. Neither approval nor a public validation report is
 an execution permit. Direct Policy API commands are durable requests, not writes.
@@ -71,10 +71,10 @@ leave a durable failed request record, but must not write primary OpenFlow.
 
 Candidate preview and exact execution can take different amounts of time; the
 UI displays persisted validation summaries (baseline, hypothetical, severity,
-decision, reason), workflow events and validation history. Approval is not
-presented as available for a non-PASS candidate. Full JSON evidence remains
-inspectable. This patch extends the existing Textual/CLI bridge rather than
-replacing the UI framework or adding a separate frontend.
+decision, reason), workflow events and validation history. Approval is
+unavailable for FAIL or UNKNOWN. Full JSON evidence remains inspectable.
+See [Intent validation](intent-validation.md) for conditional review,
+measurement provenance and the evaluation switches.
 
 ## Local verification and live acceptance
 

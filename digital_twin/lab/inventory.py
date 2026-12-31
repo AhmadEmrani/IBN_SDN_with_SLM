@@ -175,6 +175,7 @@ def session_lease(session, path=None):
 
 @contextlib.contextmanager
 def inventory_server(net,network_id):
+    from digital_twin.lab.link_events import link_events
     epoch=uuid4().hex
     owner=os.getpid()
     session={'network_id':network_id,'epoch':epoch,'owner':owner,'start':proc_start(owner),
@@ -186,6 +187,8 @@ def inventory_server(net,network_id):
             try:
                 if self.path=='/inventory':
                     with lock: body=json.dumps(observe(net,network_id,epoch)).encode()
+                elif re.fullmatch(r'/link-events/(?:0|[a-f0-9]{32}-[0-9]{1,20})',self.path):
+                    body=json.dumps(events.read(self.path.rsplit('/',1)[1])).encode()
                 elif re.fullmatch(r'/stats/(switches|(?:flow|meterconfig|groupdesc|portdesc|port|meter|group)/[0-9]{1,20})',self.path):
                     with build_opener(ProxyHandler({})).open(Request('http://ryu-controller:8080'+self.path,method='GET'),timeout=8) as r:
                         body=r.read(MAX_BODY+1)
@@ -195,7 +198,7 @@ def inventory_server(net,network_id):
                 self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
             except Exception as exc:
                 self.send_error(503,type(exc).__name__+': '+str(exc)[:160].replace('\n',' '))
-    with session_lease(session):
+    with session_lease(session),link_events(epoch) as events:
         server=ThreadingHTTPServer(('0.0.0.0',8077),Handler)
         server.daemon_threads=True
         thread=threading.Thread(target=server.serve_forever,daemon=True)

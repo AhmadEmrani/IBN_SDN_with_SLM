@@ -5,7 +5,7 @@ from copy import deepcopy
 from datetime import datetime,timezone,timedelta
 from unittest.mock import patch
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine,event,select,func
+from sqlalchemy import create_engine,event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from digital_twin import models as m
@@ -15,10 +15,9 @@ from digital_twin.constraints import Traffic,Definition,save
 from digital_twin.replay import normalize,plan_result
 from digital_twin.store import prune
 from digital_twin.tests.fixtures import fixture,FakeSource
-from digital_twin.validation.contracts import ValidationRequest
 from digital_twin.validation.workload import Stream,Workload
-from digital_twin.validation.forwarding import Forwarding,link_key
-from digital_twin.validation.evaluators import (Budget,Evidence,Planner,distribution,evaluate_path,route_evaluation,representative,traffic_overlap,utilization,safe)
+from digital_twin.validation.forwarding import Forwarding
+from digital_twin.validation.evaluators import (Budget,Evidence,evaluate_path,route_evaluation)
 from digital_twin.validation.engine import decision
 from digital_twin.validation.measurements import differences,receiver_mbps,iperf_mbps
 from digital_twin.validation.plan import bundle_changes
@@ -117,7 +116,9 @@ class ValidationAPITests(unittest.TestCase):
         self.constraint({'type':'resource_integrity','switch':self.top()['switches'][0]['id']})
         out=self.validate();r=out['result'];self.assertEqual(len(r['checks']),2);self.assertEqual(r['checks'][0]['baseline']['status'],'FAIL');self.assertEqual(r['checks'][0]['hypothetical']['status'],'PASS');self.assertEqual(r['system_check']['status'],'PASS');self.assertEqual(self.client.get('/api/v1/validations/'+out['id']).json()['result'],r);self.assertEqual(self.client.get('/api/v1/networks/arbitrary/validations').json()[0]['decision'],'PASS')
     def test_mandatory_conflict(self):
-        c=self.constraint({'type':'reachability','traffic':self.constraint_traffic(),'expected':'reachable'});r=self.validate(expected='FAIL')['result'];row=next(x for x in r['checks'] if x['id']==c['id']);self.assertEqual((row['baseline']['status'],row['hypothetical']['status']),('PASS','FAIL'))
+        c=self.constraint({'type':'reachability','traffic':self.constraint_traffic(),'expected':'reachable'});r=self.validate(expected='FAIL')['result'];row=next(x for x in r['checks'] if x['id']==c['id']);self.assertEqual((row['baseline']['status'],row['hypothetical']['status']),('UNKNOWN','FAIL'))
+        self.assertEqual(row['baseline']['evidence']['structural']['status'],'PASS')
+        self.assertFalse(self.runtime.calls)
     def test_warning_conflict(self):
         self.constraint({'type':'reachability','traffic':self.constraint_traffic(),'expected':'reachable'},'warning');r=self.validate()['result'];self.assertEqual(r['warning_count'],1)
     def test_repair_existing_violation_by_policy(self):
@@ -224,7 +225,7 @@ class LogicTests(unittest.TestCase):
         with self.assertRaises(ValueError):receiver_mbps({'end':{'sum_received':{'bytes':100,'seconds':1.0,'sender':True}}})
     def test_sender_parsing(self):self.assertEqual(iperf_mbps({'end':{'sum_sent':{'bytes':2500000,'seconds':1.0,'sender':True}}},True),20.0)
     def test_evidence_duplicate_and_mismatch(self):
-        w=Workload(streams=[Stream(source='alice',destination='bob',kind='udp_rate')]);r={'workload_hash':w.key,'streams':[{'stream':w.streams[0].model_dump(mode='json'),'result':{'receiver_mbps':5.0}}]};self.assertEqual(Evidence([r],{w.key:w}).rates(w.key),5.0)
+        w=Workload(streams=[Stream(source='alice',destination='bob',kind='udp_rate')]);r={'workload_hash':w.key,'window_seconds':5.0,'streams':[{'stream':w.streams[0].model_dump(mode='json'),'result':{'receiver_mbps':5.0}}]};self.assertEqual(Evidence([r],{w.key:w}).rates(w.key),5.0)
         with self.assertRaises(ValueError):Evidence([r,r],{w.key:w}).get(w.key)
         r['streams'][0]['stream']['port']=9999
         with self.assertRaises(ValueError):Evidence([r],{w.key:w}).get(w.key)

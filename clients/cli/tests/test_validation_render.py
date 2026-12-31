@@ -16,3 +16,15 @@ class ValidationRenderTests(unittest.TestCase):
         term=Capture();render(term,{'decision':'UNKNOWN','reason':'Twin unavailable'});self.assertEqual(term.logs[0][0],'WARN');self.assertFalse(term.tables)
     def test_report_context_preserved(self):
         self.assertEqual(from_report({'id':'r','context':{'purpose':'execution'},'result':{'decision':'FAIL'}}),{'decision':'FAIL','purpose':'execution','validation_id':'r'})
+
+    def test_preview_includes_pending_measurement(self):
+        term=Capture()
+        pending={'status':'PENDING','reason':'measurement_required'}
+        render(term,dict(decision='READY_FOR_REVIEW',purpose='preview',
+                selection={'route':'deferred_preview','replica_runs':0},
+                checks=[dict(id='policy',kind='firewall',severity='error',decision=pending,
+                             hypothetical=pending,baseline={'status':'UNKNOWN'},
+                             metadata={'method':'graph','evidence_type':'HYBRID'})]))
+        self.assertIn('Measurements pending',term.logs[1][1])
+        self.assertFalse(any(level=='OK' for level,_ in term.logs))
+        self.assertEqual(term.tables[1][2][0][1],'graph')

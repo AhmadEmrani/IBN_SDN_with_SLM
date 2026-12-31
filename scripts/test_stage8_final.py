@@ -253,11 +253,11 @@ def restart_preview():
     candidate = api(path+'/candidate'); d = candidate['definition']; m = d['match']
     check(d['policy']['type']=='firewall' and d['scope']['network_id']=='diamond' and m['source']['value']=='10.6.0.1/32' and m['destination']['value']=='10.6.0.2/32' and m['protocol']=='tcp' and m['destination_ports']==[443] and m['direction']=='unidirectional' and d['action']['type']=='deny', 'actual Phi candidate matches test intent')
     preview = candidate['preview']['validation']
-    check(row['status']=='awaiting_approval' and row['operation_id'] is None and preview['decision']=='PASS' and preview['deployment_authorized'] is False, 'pre-restart preview is not an execution permit')
+    check(row['status']=='awaiting_approval' and row['operation_id'] is None and preview['decision'] in ('PASS','READY_FOR_REVIEW') and preview['deployment_authorized'] is False, 'pre-restart preview is not an execution permit')
     compose('restart','digital-twin')
     until(twin_health, 'Twin restart health')
     check(sync()['snapshot_id']==lab.sid, 'restart preserves snapshot and primary state')
-    check(req('/validations/'+preview['validation_id'])['result']['decision']=='PASS', 'preview evidence persisted across restart')
+    check(req('/validations/'+preview['validation_id'])['result']['decision']==preview['decision'], 'preview evidence persisted across restart')
     row=api(path+'/approve','POST',{'candidate_hash':candidate['candidate_hash']})
     operation(row['operation_id'],lab.sid)
     events=api('/operations/'+row['operation_id']+'/events')

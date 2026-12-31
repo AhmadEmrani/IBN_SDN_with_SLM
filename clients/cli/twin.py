@@ -69,7 +69,7 @@ class TwinConsole:
             spec['traffic']=traffic
         if kind=='reachability':spec['expected']=self.term.input('Expected [reachable/blocked]',default='reachable')
         elif kind in ('minimum_throughput','maximum_throughput'):
-            spec.update(threshold_mbps=float(self.term.input('Threshold Mbps')),offered_mbps=float(self.term.input('Offered Mbps')),duration_seconds=int(self.term.input('Duration seconds',default='10')))
+            spec.update(threshold_mbps=float(self.term.input('Threshold Mbps')),offered_mbps=float(self.term.input('Offered Mbps (max 100)')),duration_seconds=int(self.term.input('Duration seconds (3–15)',default='10')))
         elif kind=='resource_integrity':spec['switch']=switch()
         elif kind=='link_utilization':spec.update(link=link(),maximum_percent=float(self.term.input('Maximum percent')),direction=self.term.input('Direction [a_to_b/b_to_a/both]',default='both'))
         elif kind in ('required_path','forbidden_path'):
@@ -111,13 +111,17 @@ class TwinConsole:
     def run(self):
         self.term.log('INFO','Digital Twin — isolated experiments, validation history and mandatory backend safety')
         while True:
-            self.term.menu('LLNet | Digital Twin', '1 Networks   2 Synchronize   3 Topology   4 Snapshots\n5 Storage   6 Constraints   7 Create constraint   8 Revise constraint\n9 Enable/disable constraint   10 Baseline replica test   11 Experiments   12 Constraint history   13 Validations   0 Back')
+            self.term.menu('LLNet | Digital Twin', '1 Networks   2 Synchronize   3 Topology   4 Snapshots\n5 Storage   6 Constraints   7 Create constraint   8 Revise constraint\n9 Enable/disable constraint   10 Baseline replica test   11 Experiments   12 Constraint history   13 Validations   14 Validation settings   0 Back')
             try:
                 c=self.term.input('Twin option',default='1')
                 if c=='0':return
                 if c=='1':self.overview()
                 elif c=='2':self.term.json(self.req('/sync','POST',timeout=90))
                 elif c=='5':self.storage()
+                elif c=='14':
+                    info=self.req('/validation-settings')
+                    for key,label in (('settings','Active validation settings'),('graph','Graph cache'),('events','Synchronization events')):
+                        self.term.table(label,['Name','Value'],list(info[key].items()))
                 elif c in ('3','4','6','7','8','9','10','11','12','13'):
                     n=self.network();base='/networks/'+n
                     if c=='3':self.topology(n)

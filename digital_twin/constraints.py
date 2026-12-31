@@ -1,7 +1,7 @@
 """Typed database-driven constraints. Stage 7 manages definitions; Stage 8 evaluates."""
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
-from pydantic import BaseModel, ConfigDict, Field, model_validator, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from digital_twin import models as m
 from digital_twin.canonical import digest
@@ -114,6 +114,12 @@ def save(db,definition,*,cid=None,expected_revision=None):
     if cid and (row is None or row.network_id!=n.id):raise KeyError('constraint_not_found')
     if row and expected_revision!=row.revision:raise RuntimeError('constraint_revision_conflict')
     if definition.enabled and status(n)['status']!='synchronized':raise RuntimeError('fresh_topology_required')
+    if definition.enabled and isinstance(definition.spec,Throughput):
+        spec=definition.spec
+        if spec.duration_seconds>15 or spec.offered_mbps>100:
+            raise ValueError('throughput_outside_worker_budget')
+        if any(len(ports or [])>1 for ports in (spec.traffic.source_ports,spec.traffic.destination_ports)):
+            raise ValueError('throughput_requires_single_port_per_direction')
     ts=targets(definition.spec)
     for role,kind,eid in ts:
         try:UUID(eid)

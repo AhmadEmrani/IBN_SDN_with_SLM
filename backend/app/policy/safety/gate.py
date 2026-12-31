@@ -7,7 +7,7 @@ from app.policy.domain.fingerprint import sha256_json
 from app.policy.persistence.models.workflow import IntentWorkflow, IntentCandidate, IntentApproval
 from app.policy.persistence.models import PolicyOperation, PolicyRecord, PolicyRevision, FlowDeployment, ResourceDeployment, ScopeReservation
 from app.policy.domain.policy_contract import parse_policy, compile_definition
-from app.policy.safety.transport import TwinClient, SafetyRefused, GuardedAdapter, bundle_changes, EMPTY, report_summary
+from app.policy.safety.transport import TwinClient, SafetyRefused, bundle_changes, EMPTY, report_summary, reviewable
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ def authorization(db,op,rev):
     definition={**rev.definition,'policy':{**rev.definition['policy'],'id':None}}
     if sha256_json(definition)!=candidate.candidate_hash:raise SafetyRefused('APPROVED_REVISION_MISMATCH')
     evidence=candidate.preview.get('validation') or {}
-    if evidence.get('decision')!='PASS' or evidence.get('purpose')!='preview' or evidence.get('candidate_hash')!=candidate.candidate_hash or evidence.get('definition_hash')!=candidate.candidate_hash:raise SafetyRefused('CANDIDATE_VALIDATION_MISSING')
+    if not reviewable(evidence,candidate.candidate_hash):raise SafetyRefused('CANDIDATE_VALIDATION_MISSING')
     return candidate.candidate_hash
 
 

@@ -84,7 +84,9 @@ def intent(lab,mode,negative=False,stale=False):
     path='/workflows/intents/'+row['intent_id'];print('[INTENT]',row['intent_id'],mode,flush=True)
     row=api(path+'/prepare','POST');candidate=api(path+'/candidate');d=candidate['definition'];match=d['match']
     check(d['policy']['type']=='firewall' and d['scope']['network_id']=='diamond' and match['source']['value']=='10.6.0.1/32' and match['destination']['value']=='10.6.0.2/32' and match['protocol']=='tcp' and match['destination_ports']==[443] and match['direction']=='unidirectional' and d['action']['type']=='deny','actual Phi candidate semantics match intent')
-    v=candidate['preview']['validation'];check(v['decision']==('FAIL' if negative else 'PASS'),'expected preview decision')
+    v=candidate['preview']['validation'];check(v['decision'] in (('FAIL',) if negative else ('PASS','READY_FOR_REVIEW')),'expected preview decision')
+    if v['decision']=='READY_FOR_REVIEW':
+        check(v['selection']['route']=='deferred_preview' and v['selection']['replica_runs']==0,'preview deferred')
     if negative:
         check(row['status']=='blocked' and row['operation_id'] is None,'unsafe intent never submitted')
         api(path+'/approve','POST',{'candidate_hash':candidate['candidate_hash']},expected=409)

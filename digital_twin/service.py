@@ -8,24 +8,44 @@ from digital_twin import models as m
 from digital_twin.collector import Source,now
 from digital_twin.store import publish,mark_failed,prune,snapshot_body,status
 from digital_twin.replay import normalize,plan_result
+from digital_twin.validation.settings import Settings
+from digital_twin.validation.forwarding_graph import ForwardingGraph
+from digital_twin.validation.evidence import EvidenceIndex
+from digital_twin.validation.observations import load_signature, ChangeMonitor
 
 class Service:
     def __init__(self,factory,source=None,runtime=None):
         self.factory=factory;self.source=source or Source();self.runtime=runtime or self.call_runtime
         self.write_lock=threading.RLock();self.sync_lock=threading.Lock();self.experiment_lock=threading.RLock();self.stop=threading.Event();self.thread=None
         self.last_error=None
+        self.settings=Settings.read()
+        self.graph=ForwardingGraph()
+        self.origins=EvidenceIndex()
+        self.session_id=uuid4().hex
+        self.monitor=ChangeMonitor(self)
+        self.observed=None
+        self.config_generation=0
+        self.load_generation=0
     def sync(self,wait=False):
         acquired=self.sync_lock.acquire(timeout=35) if wait else self.sync_lock.acquire(blocking=False)
         if not acquired:return {'status':'busy'}
         try:
             body,telemetry,error,start,end=self.source.collect()
+            signature=load_signature(body,telemetry,error)
             with self.write_lock,self.factory.begin() as db:
                 sid,changed=publish(db,body,telemetry,error,start,end);retention=prune(db,end)
+                if not self.observed or sid!=self.observed[0]:
+                    self.config_generation+=1
+                if (sid,signature)!=self.observed:
+                    self.load_generation+=1
+                self.observed=(sid,signature)
             self.last_error=None
-            return {'status':'synchronized','network_id':body['inventory']['network_id'],'snapshot_id':sid,'changed':changed,'telemetry_error':error,'retention':retention}
+            if changed:self.monitor.publish(body)
+            return {'status':'synchronized','load_signature':signature,'load_generation':self.load_generation,'config_generation':self.config_generation,'network_id':body['inventory']['network_id'],'snapshot_id':sid,'changed':changed,'telemetry_error':error,'retention':retention}
         except Exception as exc:
             self.last_error=type(exc).__name__+': '+str(exc)[:400]
             with self.write_lock,self.factory.begin() as db:
+                self.observed=None
                 mark_failed(db,self.last_error);prune(db)
             return {'status':'unavailable','error':self.last_error}
         finally:self.sync_lock.release()
@@ -33,15 +53,17 @@ class Service:
         while not self.stop.is_set():
             try:self.sync()
             except Exception as exc:self.last_error=type(exc).__name__+': '+str(exc)[:400]
-            self.stop.wait(max(2,float(os.getenv('TWIN_POLL_SECONDS','15'))))
+            self.monitor.wait(max(2,float(os.getenv('TWIN_POLL_SECONDS','15'))))
     def start(self):
         with self.write_lock,self.factory.begin() as db:
             db.execute(update(m.Experiment).where(m.Experiment.status=='running').values(status='interrupted',result={'status':'interrupted','safety_decision':'not_evaluated_stage7'}))
             db.execute(update(m.ValidationRun).where(m.ValidationRun.status=='running').values(status='interrupted',completed_at=now(),result={'decision':'UNKNOWN','system_check':{'status':'UNKNOWN','reason':'interrupted'},'deployment_authorized':False,'valid_until':None}))
         if os.getenv('TWIN_AUTO_SYNC','true').lower()=='true':
+            self.monitor.start()
             self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
     def close(self):
         self.stop.set()
+        self.monitor.close()
         if self.thread:self.thread.join(timeout=2)
     def call_runtime(self,payload):
         url=os.getenv('TWIN_RUNTIME_URL','http://twin-mininet:8078')

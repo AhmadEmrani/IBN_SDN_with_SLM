@@ -1,4 +1,4 @@
-FROM sdn-mininet-ryu-mininet-net:latest
+FROM mininet-base
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -11,7 +11,7 @@ from digital_twin.validation.evaluators import traffic_for_stream
 
 def removal(planner):
     exp=planner.req.expected
-    scope=policy_scope(planner.req,planner.top)
+    policy_scope(planner.req,planner.top)
     if any(c.operation!='delete' for c in planner.req.changes):
         raise ValueError('removal_requires_delete_only')
     if isinstance(exp,Firewall):
@@ -31,6 +31,7 @@ def removal(planner):
                 traces=f.analyze(traffic_for_stream(s))
                 if any(r['status']=='unknown' for r in traces):return unknown('removal_path_indeterminate')
                 if not traces or any(r['status']!='delivered' for r in traces):return failed('removal_traffic_not_forwarded')
+        if e is None:return passed('removal_paths_verified')
         return passed('removal_workload_measured',receiver_mbps=e.rates(key),controls=[e.rates(k) for k in controls])
     def compare(b,a):
         if a['status']!='PASS':return a

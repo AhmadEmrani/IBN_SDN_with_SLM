@@ -56,6 +56,7 @@ class Lab:
             'binding':{'operation_id':'smoke-'+uuid4().hex,'revision_id':'preview-'+uuid4().hex,'operation_type':'create','definition_hash':digest(normalized),'plan_hash':digest(changes)},'changes':changes,'expected':expectation,'workloads':workloads or [],'confirm_isolated_lab':True}
         print('[WAIT]',label,'— isolated before/after validation',flush=True)
         out=req('/validations','POST',request,timeout=560);r=out['result']
+        self.last_report=out
         print('[REPORT]',out['id'],r['decision'],r['system_check']['reason'],flush=True)
         for c in r['checks']:
             print(' ',c['kind'],c['severity'],c['baseline']['status'],'->',c['hypothetical']['status'],c['decision']['status'],c['decision']['reason'],flush=True)
@@ -102,13 +103,13 @@ class Lab:
         proposal={'target_type':'switch','switch':'s1','direction':'ingress','rate_kbps':10000,'match':None}
         exp={'type':'rate_limit','target_type':'switch','dpid':101,'rate_kbps':10000,'workload':work(stream('h1','h4',duration_seconds=duration),stream('h2','h3',5244,duration_seconds=duration)),'controls':[work(stream('h3','h4',5245,duration_seconds=duration))]}
         self.run('aggregate switch meter and disjoint control',self.definition('rate_limit',proposal),exp)
-    def group(self):
+    def group(self,wanted='PASS'):
         weights=[{'port':2,'weight':70},{'port':3,'weight':30}];target=traffic('h1','h4')
         proposal={'switch':'s1','match':target,'port_weights':weights}
         workload=work(stream('h1','h4',kind='udp_fanout',source_port=55000,fanout=32));exp={'type':'load_profile','dpid':101,'ports':weights,'workload':workload,'controls':[work(stream('h2','h3',5244))]}
         ports=[next(p['id'] for p in self.top['ports'] if p['dpid']==101 and p['number']==port) for port in (2,3)]
         self.constraint({'type':'group_distribution','traffic':self.ids(traffic('h1','h4','udp',5243)),'switch':self.switches['s1']['id'],'ports':ports,'weights':[70,30],'tolerance_percentage_points':15.0})
-        self.run('SELECT group real bucket distribution and control',self.definition('load_profile',proposal),exp)
+        return self.run('SELECT group real bucket distribution and control' if wanted=='PASS' else 'forbidden SELECT branch',self.definition('load_profile',proposal),exp,wanted)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('case',choices=('firewall','rate','switch','group','all'),nargs='?',default='all');p.add_argument('--confirm-isolated-lab',action='store_true');p.add_argument('--rate-duration',type=int,choices=(5,10,15),default=15,help='fixed throughput observation window for rate/switch cases (default 15 s; 5 s reproduces original smoke)');args=p.parse_args()

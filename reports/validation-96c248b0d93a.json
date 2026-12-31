@@ -1,0 +1,463 @@
+{
+  "started_at": "2026-12-30T13:37:03.171515+00:00",
+  "cases": [
+    {
+      "case": "safe firewall with structural/path constraints",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "eba5f121-e209-4c69-a8ed-7a4e1f767429",
+      "report_hash": "f6e6af40676a2dc3a856c9d909e2692b6ca0ed96f8df558d727449062c80f0d7",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 49,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 16872.651,
+      "screen_ms": 6.412,
+      "emulation_ms": 13475.32,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 3,
+      "reused_classes": 1,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "firewall",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        },
+        {
+          "kind": "resource_integrity",
+          "status": "PASS",
+          "severity": "error",
+          "method": "graph",
+          "reason": "normalized_resource_references_valid"
+        },
+        {
+          "kind": "forbidden_path",
+          "status": "PASS",
+          "severity": "error",
+          "method": "graph",
+          "reason": "path_constraint_in_supported_forwarding_model"
+        },
+        {
+          "kind": "required_path",
+          "status": "PASS",
+          "severity": "error",
+          "method": "graph",
+          "reason": "path_constraint_in_supported_forwarding_model"
+        },
+        {
+          "kind": "reachability",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        }
+      ]
+    },
+    {
+      "case": "firewall violates mandatory reachability",
+      "expected": "FAIL",
+      "decision": "FAIL",
+      "report_id": "bdebc083-4660-40bb-87e6-ab2d371ba918",
+      "report_hash": "76948fe27e7ee3483d020c768d610d0632f7e121c1c05e4525342b59d769a172",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 50,
+      "route": "explicit_conflict",
+      "replicas": 0,
+      "total_ms": 2226.607,
+      "screen_ms": 1.263,
+      "emulation_ms": 0,
+      "measured": 0,
+      "reused": 0,
+      "computed_classes": 0,
+      "reused_classes": 1,
+      "warnings": 0,
+      "system": "validated_structural_context",
+      "checks": [
+        {
+          "kind": "firewall",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "stopped_on_explicit_conflict"
+        },
+        {
+          "kind": "resource_integrity",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "stopped_on_explicit_conflict"
+        },
+        {
+          "kind": "forbidden_path",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "stopped_on_explicit_conflict"
+        },
+        {
+          "kind": "required_path",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "stopped_on_explicit_conflict"
+        },
+        {
+          "kind": "reachability",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "stopped_on_explicit_conflict"
+        },
+        {
+          "kind": "reachability",
+          "status": "FAIL",
+          "severity": "error",
+          "method": "explicit",
+          "reason": "deny_conflicts_with_required_delivery"
+        }
+      ]
+    },
+    {
+      "case": "same violation with warning severity",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "1b32a4a7-2377-4b3c-9853-6869f9890658",
+      "report_hash": "edb8c81e3cc9118a49c8c3b4de30fb7edb254bb15d07f141d294fe60392837d9",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 51,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 14701.489,
+      "screen_ms": 1.683,
+      "emulation_ms": 12518.367,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 0,
+      "reused_classes": 4,
+      "warnings": 1,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "firewall",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        },
+        {
+          "kind": "resource_integrity",
+          "status": "PASS",
+          "severity": "error",
+          "method": "graph",
+          "reason": "normalized_resource_references_valid"
+        },
+        {
+          "kind": "forbidden_path",
+          "status": "PASS",
+          "severity": "error",
+          "method": "graph",
+          "reason": "path_constraint_in_supported_forwarding_model"
+        },
+        {
+          "kind": "required_path",
+          "status": "PASS",
+          "severity": "error",
+          "method": "graph",
+          "reason": "path_constraint_in_supported_forwarding_model"
+        },
+        {
+          "kind": "reachability",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        },
+        {
+          "kind": "reachability",
+          "status": "FAIL",
+          "severity": "warning",
+          "method": "explicit",
+          "reason": "deny_conflicts_with_required_delivery"
+        }
+      ]
+    },
+    {
+      "case": "forbidden SELECT branch",
+      "expected": "FAIL",
+      "decision": "FAIL",
+      "report_id": "3540112e-fa4a-4d72-a1ff-60244bcc6944",
+      "report_hash": "df007f63a4fe0d0ae8d248a40e2ad6e6a655316704d6c98425f4465b221d4fa0",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 58,
+      "route": "graph_stop",
+      "replicas": 0,
+      "total_ms": 2119.251,
+      "screen_ms": 7.284,
+      "emulation_ms": 0,
+      "measured": 0,
+      "reused": 0,
+      "computed_classes": 36,
+      "reused_classes": 0,
+      "warnings": 0,
+      "system": "validated_structural_context",
+      "checks": [
+        {
+          "kind": "load_profile",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "skipped_after_mandatory_stop"
+        },
+        {
+          "kind": "group_distribution",
+          "status": "UNKNOWN",
+          "severity": "error",
+          "method": "skipped",
+          "reason": "skipped_after_mandatory_stop"
+        },
+        {
+          "kind": "forbidden_path",
+          "status": "FAIL",
+          "severity": "error",
+          "method": "graph",
+          "reason": "possible_path_constraint_violation"
+        }
+      ]
+    },
+    {
+      "case": "first validation",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "f60adf72-3c4b-4f35-9f12-793b3627c2a3",
+      "report_hash": "b7829d2d66a87dbfcbb6317210e1c3e11425448f5d630ecf7028fb7510d3849d",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 60,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 12540.018,
+      "screen_ms": 1.224,
+      "emulation_ms": 9644.714,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 0,
+      "reused_classes": 4,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "firewall",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        }
+      ]
+    },
+    {
+      "case": "repeat validation",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "d5827400-ca30-4bc8-ab22-1586fe86890d",
+      "report_hash": "b82dfd1f01da4c8884563bd09745609b7506c86f7d78cb96c8770f3accc7da20",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 60,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 14228.788,
+      "screen_ms": 1.23,
+      "emulation_ms": 12738.497,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 0,
+      "reused_classes": 4,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "firewall",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        }
+      ]
+    },
+    {
+      "case": "new service constraint",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "47d1de35-1734-49f4-a5e9-8f26e39955dc",
+      "report_hash": "820a0dd9a539168c3ad97733b1ea1aff54bb0d7d5eb34a62c3acc28636baad46",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 61,
+      "route": "partial_reuse",
+      "replicas": 1,
+      "total_ms": 12615.905,
+      "screen_ms": 1.538,
+      "emulation_ms": 10377.473,
+      "measured": 1,
+      "reused": 2,
+      "computed_classes": 1,
+      "reused_classes": 5,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "firewall",
+          "status": "PASS",
+          "severity": "error",
+          "method": "reuse",
+          "reason": "combined"
+        },
+        {
+          "kind": "reachability",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "combined"
+        }
+      ]
+    },
+    {
+      "case": "flow meter and bounded throughput/utilization constraints",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "c5fb745e-81ac-44d1-95e9-1a5518624be3",
+      "report_hash": "56583554617490c9ba77d57b89da4f48ffca7eef6bf36b50b991f0a80af37bd3",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 65,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 71208.138,
+      "screen_ms": 1.393,
+      "emulation_ms": 68963.399,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 1,
+      "reused_classes": 1,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "rate_limit",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "bounded_meter_behavior"
+        },
+        {
+          "kind": "minimum_throughput",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "bounded_receiver_threshold"
+        },
+        {
+          "kind": "link_utilization",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "bounded_window_link_utilization"
+        },
+        {
+          "kind": "maximum_throughput",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "bounded_receiver_threshold"
+        }
+      ]
+    },
+    {
+      "case": "aggregate switch meter and disjoint control",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "e479c171-8d56-4475-a866-72fb81b6b120",
+      "report_hash": "81a5d832ea8b71e5d20e4d16c34d2a579c810c5a04b3eb820b6c0a0572dbdcda",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 68,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 75082.005,
+      "screen_ms": 1.874,
+      "emulation_ms": 72120.879,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 3,
+      "reused_classes": 0,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "rate_limit",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "bounded_meter_behavior"
+        }
+      ]
+    },
+    {
+      "case": "SELECT group real bucket distribution and control",
+      "expected": "PASS",
+      "decision": "PASS",
+      "report_id": "35b849d5-84a5-4f5f-93bf-146f99757354",
+      "report_hash": "1c373f01fcdfe7cb9617947aebc0e8d3ef2b5ffcbbefb82bff2ed8553965514b",
+      "snapshot_id": "4e154a3b-ed2c-4852-97e8-b596a21a77d7",
+      "validator": "hybrid.1",
+      "constraint_version": 69,
+      "route": "emulation",
+      "replicas": 1,
+      "total_ms": 34515.458,
+      "screen_ms": 4.714,
+      "emulation_ms": 32342.79,
+      "measured": 2,
+      "reused": 0,
+      "computed_classes": 0,
+      "reused_classes": 35,
+      "warnings": 0,
+      "system": "exact_replica_state_and_changes_verified",
+      "checks": [
+        {
+          "kind": "load_profile",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "measured_distribution_within_tolerance"
+        },
+        {
+          "kind": "group_distribution",
+          "status": "PASS",
+          "severity": "error",
+          "method": "emulation",
+          "reason": "measured_distribution_within_tolerance"
+        }
+      ]
+    }
+  ],
+  "passed": true,
+  "settings": {
+    "selective": true,
+    "conflicts": true,
+    "incremental": true,
+    "defer_preview": true,
+    "reuse": true,
+    "events": true,
+    "evidence_seconds": 600
+  },
+  "finished_at": "2026-12-30T13:41:28.690724+00:00"
+}

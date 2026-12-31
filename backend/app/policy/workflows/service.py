@@ -12,7 +12,7 @@ from app.policy.lifecycle.submission_service import SubmissionError, stage_creat
 from app.policy.persistence.models import PolicyOperation, OperationEvent
 from app.policy.persistence.models.workflow import IntentWorkflow, IntentCandidate, IntentApproval, IntentEvent
 from app.policy.safety.gate import candidate_validation, mode
-from app.policy.safety.transport import SafetyRefused
+from app.policy.safety.transport import SafetyRefused, reviewable
 from app.policy.workflows.converter import convert
 
 
@@ -224,8 +224,8 @@ def _validate_candidate(factory,intent_id,requester,token):
     try:
         if sha256_json(definition)!=digest:raise SafetyRefused('CANDIDATE_HASH_MISMATCH')
         report=candidate_validation(definition,intent_id,digest)
-        if report['decision']!='PASS':error='TWIN_VALIDATION_'+report['decision']
-        elif report.get('candidate_hash')!=digest or report.get('definition_hash')!=digest:error='CANDIDATE_VALIDATION_BINDING_MISMATCH'
+        if report['decision'] not in ('PASS','READY_FOR_REVIEW'):error='TWIN_VALIDATION_'+report['decision']
+        elif not reviewable(report,digest):error='CANDIDATE_VALIDATION_BINDING_MISMATCH'
     except SafetyRefused as exc:error=exc.code
     except Exception:error='TWIN_VALIDATION_ERROR'
     with factory.begin() as db:
@@ -271,7 +271,7 @@ def decide(intent_id, requester, digest, approve, *, session_factory=None):
             row.status = 'cancelled'
             return _view(db, row)
         validation=candidate.preview.get('validation') or {}
-        if validation.get('decision')!='PASS' or validation.get('purpose')!='preview' or validation.get('candidate_hash')!=digest or validation.get('definition_hash')!=digest:
+        if not reviewable(validation,digest):
             row.status,row.error_code='blocked','CANDIDATE_VALIDATION_MISSING'
             return _view(db,row)
         _submit_candidate(db,row,candidate)

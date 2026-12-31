@@ -101,10 +101,10 @@ class ConsoleApp:
             if self.term.debug:
                 self.term.json(c['preview'])
             if row['status'] == 'awaiting_approval':
-                if validation.get('decision')!='PASS':
-                    self.term.log('ERROR','Approval unavailable: validation is not PASS.')
+                if validation.get('decision') not in ('PASS','READY_FOR_REVIEW'):
+                    self.term.log('ERROR','Approval unavailable for this validation result.')
                     return
-                self.term.log('INFO', 'Candidate PASS; exact reserved revision will be revalidated before writes.')
+                self.term.log('INFO', 'Approval covers the displayed definition. Execution may still be refused.')
                 action = self.term.input('Approve / reject / leave pending [a/r/l]', default='l').lower()
                 if action in ('a', 'r'):
                     row = self.api.workflow(intent_id, '/approve' if action == 'a' else '/reject', 'POST',

@@ -23,13 +23,29 @@ def bundle_changes(old,new):
 EMPTY={'flows':[],'resources':[]}
 
 
+def reviewable(summary,digest):
+    if (summary.get('purpose')!='preview' or not digest or summary.get('candidate_hash')!=digest
+        or summary.get('definition_hash')!=digest or summary.get('deployment_authorized') is not False):
+        return False
+    if summary.get('decision')=='PASS':
+        return True
+    checks=summary.get('checks') or []
+    return (summary.get('decision')=='READY_FOR_REVIEW'
+        and summary.get('selection',{}).get('route')=='deferred_preview'
+        and summary.get('system_check',{}).get('status')=='PASS'
+        and any(x['id']=='policy' and x['severity']=='error' and x['decision']['status']=='PENDING' for x in checks)
+        and all(x['decision']['status'] in ('PASS','PENDING') for x in checks if x['severity']=='error'))
+
+
 def report_summary(report):
     r=report['result'];c=report['context']
-    return {'validation_id':report['id'],'decision':r['decision'],'report_hash':r['report_hash'],
+    selection={k:v for k,v in r.get('selection',{}).items() if k not in ('graph','planned')}
+    selection['graph']={k:v for k,v in r.get('selection',{}).get('graph',{}).items() if k not in ('edges','source_reports','class_examples')}
+    return {'selection':selection,'validation_id':report['id'],'decision':r['decision'],'report_hash':r['report_hash'],
             'snapshot_id':report['snapshot_id'],'snapshot_hash':c['snapshot_hash'],
             'constraint_profile_version':c['constraint_profile_version'],'constraint_profile_hash':c['constraint_profile_hash'],
             'plan_hash':report['request']['binding']['plan_hash'],'candidate_hash':report['request']['binding']['candidate_hash'],'definition_hash':report['request']['binding']['definition_hash'],'system_check':r['system_check'],
-            'warning_count':r['warning_count'],'checks':[{**{k:x[k] for k in ('id','kind','severity','metadata')},**{k:{'status':x[k]['status'],'reason':x[k]['reason']} for k in ('baseline','hypothetical','decision')}} for x in r['checks']],'purpose':c['purpose'],
+            'warning_count':r['warning_count'],'checks':[{**{k:x[k] for k in ('id','kind','severity')},'metadata':{k:v for k,v in x['metadata'].items() if k!='dependencies'},**{k:{'status':x[k]['status'],'reason':x[k]['reason']} for k in ('baseline','hypothetical','decision')}} for x in r['checks']],'purpose':c['purpose'],
             'deployment_authorized':False}
 
 
@@ -52,12 +68,20 @@ def check_report(out,submitted):
             if not req['changes'] or any(not any(c==x for x in it) for c in req['changes']):raise ValueError('repair_plan_not_subset')
         elif req['changes']!=submitted['changes'] or binding['plan_hash']!=sent['plan_hash']:
             raise ValueError('report_plan_mismatch')
-        if r['decision'] not in ('PASS','FAIL','UNKNOWN'):raise ValueError('invalid_decision')
-        if r['decision']=='PASS':
+        if r['decision'] not in ('PASS','FAIL','UNKNOWN','READY_FOR_REVIEW'):raise ValueError('invalid_decision')
+        pending=r['decision']=='READY_FOR_REVIEW'
+        if pending:
+            if (c['purpose']!='preview' or r['selection']['route']!='deferred_preview'
+                or r['experiment_id'] is not None or r['selection']['replica_runs']!=0
+                or any(x['decision']['status']=='PENDING' and (not x['metadata']['workload_keys']
+                    or x['metadata']['structural_status']!='PASS' or x['decision']['reason']!='measurement_required') for x in r['checks'])):
+                raise ValueError('invalid_conditional_preview')
+        if pending or r['decision']=='PASS':
+            allowed=('PASS','PENDING') if pending else ('PASS',)
             checks=r['checks'];expected={'policy':'error',**{x['id']:x['definition']['severity'] for x in c['constraints']}}
             if (r['system_check']['status']!='PASS' or r['unassessed_constraints']!=0 or len(checks)!=len(expected)
-                or {x['id']:x['severity'] for x in checks}!=expected or c['active_constraint_count']!=len(expected)-1 or any(x['severity']=='error' and x['decision']['status']!='PASS' for x in checks)
-                or not any(x['id']=='policy' and x['severity']=='error' and x['decision']['status']=='PASS' for x in checks)):
+                or {x['id']:x['severity'] for x in checks}!=expected or c['active_constraint_count']!=len(expected)-1 or any(x['severity']=='error' and x['decision']['status'] not in allowed for x in checks)
+                or not any(x['id']=='policy' and x['severity']=='error' and x['decision']['status']==('PENDING' if pending else 'PASS') for x in checks)):
                 raise ValueError('incomplete_mandatory_evidence')
         return out
     except (ValueError,TypeError,KeyError,AttributeError) as exc:
@@ -96,7 +120,7 @@ class TwinClient:
         report=check_report(self.call('/internal/validations',body,timeout=600),body)
         return report
     def acquire(self,report):
-        if report['result']['decision']!='PASS':raise SafetyRefused('TWIN_VALIDATION_'+report['result']['decision'],report=report)
+        if report['context']['purpose']!='execution' or report['result']['decision']!='PASS':raise SafetyRefused('TWIN_VALIDATION_'+report['result']['decision'],report=report)
         data=self.call('/internal/fence/acquire',{'report_id':report['id'],'request_hash':report['context']['request_hash']})
         if not isinstance(data.get('token'),str) or not data['token'] or data.get('report_id')!=report['id'] or data.get('steps')!=len(report['request']['changes']):raise SafetyRefused('TWIN_FENCE_INVALID')
         return data['token']

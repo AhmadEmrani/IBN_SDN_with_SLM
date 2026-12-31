@@ -9,10 +9,9 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from digital_twin import models as m
 from digital_twin.api import create_app
-from digital_twin.canonical import digest
 from digital_twin.replay import normalize, plan_result
 from digital_twin.tests.fixtures import FakeSource
-from digital_twin.tests.test_validation import base_fixture, FakeRuntime, request, firewall_change, meter_changes, rate_expected
+from digital_twin.tests.test_validation import base_fixture, FakeRuntime, request, meter_changes, rate_expected
 from digital_twin.validation.automatic import AutomaticRequest, derive
 from digital_twin.validation.guard import ExecutionFence
 
@@ -60,7 +59,7 @@ class ExecutionFenceTests(unittest.TestCase):
         self.post('/internal/fence/finish',{'token':'anything'},403,auth=False)
     def test_public_report_cannot_be_authorization(self):
         public=self.post('/validations',request(self.sid));self.acquire(public,409)
-    def test_preview_cannot_be_authorization(self):self.acquire(self.validate('preview'),409)
+    def test_preview_cannot_be_authorization(self):self.acquire(self.validate('preview','READY_FOR_REVIEW'),409)
     def test_exact_step_and_finish(self):
         report=self.validate();f=self.acquire(report);token=f['token'];c=report['request']['changes'][0]
         wrong=deepcopy(c);wrong['spec']['cookie']+=1
